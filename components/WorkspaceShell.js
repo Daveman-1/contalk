@@ -25,7 +25,8 @@ import {
   KeyRound,
   ExternalLink,
 } from 'lucide-react';
-import { getIdentity } from '@/lib/identity';
+import { getIdentity, rerollAnonPersona } from '@/lib/identity';
+import { Dices } from 'lucide-react';
 
 const PINNED_ROOMS = [
   { id: 'room_general', label: 'General Lobby', icon: 'message' },
@@ -426,10 +427,27 @@ export default function WorkspaceShell({
                     {identity.name}
                   </div>
                   <div className="text-[10px] group-hover:underline" style={{ color: 'var(--text-muted)' }}>
-                    Change avatar
+                    {identity.isAnon ? 'Random persona' : 'Change avatar'}
                   </div>
                 </div>
               </button>
+
+              {identity.isAnon && (
+                <button
+                  type="button"
+                  onClick={() => rerollAnonPersona()}
+                  className="p-1.5 rounded-lg border hover:bg-[var(--bg-hover)] transition-all flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--brand-primary)',
+                  }}
+                  title="Reroll anonymous persona & DP"
+                  aria-label="Reroll anonymous persona & DP"
+                >
+                  <Dices size={15} />
+                </button>
+              )}
             </div>
 
             {identity.isAnon ? (

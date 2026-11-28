@@ -68,7 +68,15 @@ This document tracks all issues diagnosed & fixed, architecture updates, and new
     - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`) containing admin identity and role.
     - Backward-compatible initial login: username `admin` + password `admin`.
 
-#### 6. Rate Limiting, DoS Protection & Guest vs Member Restrictions
+#### 7. Dynamic Anonymous Personas & Avatar DP Generator
+- Created [`lib/personaGenerator.js`](file:///Users/macos/Desktop/projects/contalk/lib/personaGenerator.js):
+  - Generates rich, mixed anonymous personas combining curated adjectives (`Neon`, `Cosmic`, `Shadow`, `Velvet`, `Lunar`, `Electric`, `Silent`) and nouns (`Fox`, `Panda`, `Otter`, `Owl`, `Cipher`, `Ghost`, `Phantom`, `Blaze`, `Vortex`) with a compact numerical suffix (e.g., `NeonFox-42`, `CosmicPanda-19`, `ShadowCipher-88`).
+  - Stored and executed directly in-code with zero external API dependencies or network latency.
+  - Automatically pairs each handle with a matching vector avatar DP (`fox`, `cat`, `panda`, `alien`, `robot`, `ghost`, `astro`, `owl`, `cloud`, etc.).
+- **1-Tap Persona Reroll Tool (`rerollAnonPersona`)**:
+  - Added a 🎲 dice button in the sidebar identity card ([`components/WorkspaceShell.js`](file:///Users/macos/Desktop/projects/contalk/components/WorkspaceShell.js)).
+  - Guests can reroll both their handle and avatar DP with one click anytime they want a fresh identity.
+  - Instantly syncs across localStorage, cookies, and server session routes (`/api/session`).
 - Created [`lib/rateLimit.js`](file:///Users/macos/Desktop/projects/contalk/lib/rateLimit.js) providing fixed-window rate limiting.
 - Atomic `INCR` + `EXPIRE` via Upstash Redis with local JSON store fallback.
 - Client IP resolution supporting `cf-connecting-ip`, `x-real-ip`, and `x-forwarded-for`.

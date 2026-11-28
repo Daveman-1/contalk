@@ -8,23 +8,22 @@ import {
   AUTH_COOKIE,
 } from '@/lib/auth';
 import { findUserById } from '@/lib/db';
+import { isValidAnonName, generateRandomPersona } from '@/lib/personaGenerator';
 
 export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
 const VALID_ANON_ID = /^anon_[0-9a-f-]{12,64}$/i;
-const VALID_ANON_NAME = /^Anon-[A-Z0-9]{2,8}$/;
 
 function mintAnon(preferredId, preferredName) {
   const id =
     preferredId && VALID_ANON_ID.test(String(preferredId))
       ? String(preferredId)
       : `anon_${uuidv4()}`;
-  const fallbackCode = id.replace(/^anon_/, '').split('-')[0].slice(0, 4).toUpperCase();
   const name =
-    preferredName && VALID_ANON_NAME.test(String(preferredName))
-      ? String(preferredName)
-      : `Anon-${fallbackCode}`;
+    preferredName && isValidAnonName(String(preferredName))
+      ? String(preferredName).slice(0, 24)
+      : generateRandomPersona().name;
   return { id, name, isAnon: true };
 }
 
