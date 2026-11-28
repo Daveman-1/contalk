@@ -11,6 +11,7 @@ import { getSessionFromRequest } from '@/lib/auth';
 import { checkContentSafety } from '@/lib/moderation';
 import { verifyRecaptchaToken } from '@/lib/recaptcha';
 import { getRateLimitKey, rateLimit } from '@/lib/rateLimit';
+import { isBanned } from '@/lib/db';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
@@ -69,6 +70,10 @@ export async function POST(request) {
         await verifyJoinCaptcha(body.captchaToken);
       } catch (err) {
         return NextResponse.json({ error: String(err.message || 'reCAPTCHA verification failed') }, { status: 400 });
+      }
+
+      if (await isBanned(userId)) {
+        return NextResponse.json({ error: 'Your account has been banned.' }, { status: 403 });
       }
 
       // Rate limit: max 5 queue-joins per minute per IP + session (Gap 2).

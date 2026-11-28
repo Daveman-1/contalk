@@ -3,6 +3,7 @@ import { getAllPosts, createPost } from '@/lib/db';
 import { getSessionFromRequest } from '@/lib/auth';
 import { checkContentSafety } from '@/lib/moderation';
 import { getRateLimitKey, rateLimit } from '@/lib/rateLimit';
+import { isBanned } from '@/lib/db';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,10 @@ export async function POST(request) {
     const session = getSessionFromRequest(request);
     if (!session.active) {
       return NextResponse.json({ error: 'Session required' }, { status: 401 });
+    }
+
+    if (await isBanned(session.active.id)) {
+      return NextResponse.json({ error: 'Your account has been banned.' }, { status: 403 });
     }
 
     // Rate limit: max 10 posts per minute per IP + session (Gap 2).
