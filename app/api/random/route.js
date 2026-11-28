@@ -9,11 +9,23 @@ import {
 } from '@/lib/db';
 import { getSessionFromRequest } from '@/lib/auth';
 import { checkContentSafety } from '@/lib/moderation';
+import { verifyRecaptchaToken } from '@/lib/recaptcha';
+import { getRateLimitKey, rateLimit } from '@/lib/rateLimit';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
+
+// Gateway: joining the random matchmaking queue always requires a fresh,
+// server-verified reCAPTCHA token. This stops scripts from calling POST /api/random
+// directly without ever passing the client-side VerificationModal (Gap 1).
+async function verifyJoinCaptcha(captchaToken) {
+  const result = await verifyRecaptchaToken(typeof captchaToken === 'string' ? captchaToken : '');
+  if (!result.success) {
+    throw new Error(result.error || 'reCAPTCHA verification failed. Please complete the check again.');
+  }
+}
 
 export async function GET(request) {
   try {
@@ -51,6 +63,26 @@ export async function POST(request) {
     const isAnon = session.active.isAnon;
 
     if (action === 'join') {
+      // Require a fresh, server-verified reCAPTCHA token before entering the
+      // matchmaking queue (closes the script-bypass gap, Gap 1).
+      try {
+        await verifyJoinCaptcha(body.captchaToken);
+      } catch (err) {
+        return NextResponse.json({ error: String(err.message || 'reCAPTCHA verification failed') }, { status: 400 });
+      }
+
+      // Rate limit: max 5 queue-joins per minute per IP + session (Gap 2).
+      const joinLimit = await rateLimit(getRateLimitKey(request, userId), {
+        max: 5,
+        windowMs: 60000,
+      });
+      if (!joinLimit.allowed) {
+        return NextResponse.json(
+          { error: 'You are joining the queue too fast. Please slow down and try again later.' },
+          { status: 429 }
+        );
+      }
+
       const result = await joinRandomQueue({
         userId,
         name: userName,

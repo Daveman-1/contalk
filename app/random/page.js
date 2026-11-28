@@ -59,6 +59,9 @@ export default function RandomChatPage() {
   const [categoryError, setCategoryError] = useState('');
   const [myId, setMyId] = useState('');
   const [myName, setMyName] = useState('Anonymous');
+  // Fresh reCAPTCHA token obtained from the VerificationModal. Sent to the
+  // backend so POST /api/random (action: 'join') can verify it server-side.
+  const [captchaToken, setCaptchaToken] = useState('');
   const [showVerificationModal, setShowVerificationModal] = useState(false);
 
   const roomIdRef = useRef(null);
@@ -204,15 +207,7 @@ export default function RandomChatPage() {
     };
   }, []);
 
-  const handleStart = async () => {
-    if (!myGender || !lookingFor) {
-      setCategoryError('Please select both "I am" and "Match me with" to start.');
-      return;
-    }
-    if (!isSafetyVerified()) {
-      setShowVerificationModal(true);
-      return;
-    }
+  const performJoin = async (token) => {
     const identity = getIdentity();
     setMessages([]);
     setIsStrangerTyping(false);
@@ -229,10 +224,36 @@ export default function RandomChatPage() {
           avatar: identity.avatar,
           gender: myGender,
           lookingFor,
+          captchaToken: token,
         }),
       });
-      if (res.ok) applyServerSession(await res.json());
+      if (res.ok) {
+        setCaptchaToken(''); // reCAPTCHA tokens are single-use
+        setSendError('');
+        applyServerSession(await res.json());
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setSendError(errData.error || 'Could not join the queue.');
+        setTimeout(() => setSendError(''), 4000);
+        // A failed server check means the token is stale; clear it so the
+        // next attempt re-prompts the verification modal.
+        setCaptchaToken('');
+      }
     } catch {}
+  };
+
+  const handleStart = async () => {
+    if (!myGender || !lookingFor) {
+      setCategoryError('Please select both "I am" and "Match me with" to start.');
+      return;
+    }
+    // Require a fresh reCAPTCHA token before entering the matchmaking queue.
+    // If the user isn't verified (or has no usable token yet), open the modal.
+    if (!isSafetyVerified() || !captchaToken) {
+      setShowVerificationModal(true);
+      return;
+    }
+    await performJoin(captchaToken);
   };
 
   const handleSkip = async () => {
@@ -594,8 +615,9 @@ export default function RandomChatPage() {
       <VerificationModal
         isOpen={showVerificationModal}
         onClose={() => setShowVerificationModal(false)}
-        onComplete={() => {
+        onComplete={(token) => {
           setShowVerificationModal(false);
+          setCaptchaToken(token);
           handleStart();
         }}
       />

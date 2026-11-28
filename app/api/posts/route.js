@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAllPosts, createPost } from '@/lib/db';
 import { getSessionFromRequest } from '@/lib/auth';
 import { checkContentSafety } from '@/lib/moderation';
+import { getRateLimitKey, rateLimit } from '@/lib/rateLimit';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,18 @@ export async function POST(request) {
     const session = getSessionFromRequest(request);
     if (!session.active) {
       return NextResponse.json({ error: 'Session required' }, { status: 401 });
+    }
+
+    // Rate limit: max 10 posts per minute per IP + session (Gap 2).
+    const postLimit = await rateLimit(getRateLimitKey(request, session.active.id), {
+      max: 10,
+      windowMs: 60000,
+    });
+    if (!postLimit.allowed) {
+      return NextResponse.json(
+        { error: 'You are posting too fast. Please slow down and try again later.' },
+        { status: 429 }
+      );
     }
 
     const { authorAvatar, isAnon, content } = await request.json();

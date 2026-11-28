@@ -9,6 +9,7 @@ import ReportModal from '@/components/ReportModal';
 import { MessageSquare, X, Flag, Ban } from 'lucide-react';
 import { useNotifications } from '@/components/NotificationProvider';
 import { getIdentity } from '@/lib/identity';
+import VerificationModal, { isSafetyVerified } from '@/components/VerificationModal';
 
 const ROOM_ICONS = ROOM_ICON_KEYS;
 
@@ -26,6 +27,11 @@ export default function RoomsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [myId, setMyId] = useState('');
+
+  // Safety gate state: before a user's first room message, prompt the
+  // VerificationModal (Gap 3). `pendingMessage` holds the message to retry.
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState(null);
 
   const [newRoom, setNewRoom] = useState({ name: '', description: '', icon: 'message' });
   const [createError, setCreateError] = useState('');
@@ -128,7 +134,8 @@ export default function RoomsPage() {
     }
   }, [rooms, activeRoomId, handleSelectRoom]);
 
-  const handleSend = async (content) => {
+  // Sends a room message once the user has passed the safety gate.
+  const sendRoomMessage = async (content) => {
     if (!activeRoomId) return;
     const identity = getIdentity();
     const dbRoomId = `chatroom:${activeRoomId}`;
@@ -172,6 +179,29 @@ export default function RoomsPage() {
       }
     } catch (err) {
       console.error('Failed to send room message:', err);
+    }
+  };
+
+  const handleSend = async (content) => {
+    if (!activeRoomId) return;
+
+    // Gap 3: prompt the safety gate before a user's first room message.
+    if (!isSafetyVerified()) {
+      setPendingMessage(content);
+      setShowVerificationModal(true);
+      return;
+    }
+
+    await sendRoomMessage(content);
+  };
+
+  // Retries the room message the user was attempting before the safety gate opened.
+  const continueAfterVerify = () => {
+    setShowVerificationModal(false);
+    const content = pendingMessage;
+    setPendingMessage(null);
+    if (content) {
+      sendRoomMessage(content);
     }
   };
 
@@ -580,6 +610,11 @@ export default function RoomsPage() {
           </div>
         </div>
       )}
+      <VerificationModal
+        isOpen={showVerificationModal}
+        onClose={() => setShowVerificationModal(false)}
+        onComplete={continueAfterVerify}
+      />
       <ReportModal
         isOpen={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}

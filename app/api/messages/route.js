@@ -15,6 +15,7 @@ import {
   getDmOtherParticipant,
 } from '@/lib/auth';
 import { checkContentSafety } from '@/lib/moderation';
+import { getRateLimitKey, rateLimit } from '@/lib/rateLimit';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +68,18 @@ export async function POST(request) {
     const session = getSessionFromRequest(request);
     if (!session.active) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Rate limit: max 30 messages per minute per IP + session (Gap 2).
+    const msgLimit = await rateLimit(getRateLimitKey(request, session.active.id), {
+      max: 30,
+      windowMs: 60000,
+    });
+    if (!msgLimit.allowed) {
+      return NextResponse.json(
+        { error: 'You are sending messages too fast. Please slow down and try again later.' },
+        { status: 429 }
+      );
     }
 
     const { roomId, recipientId, content, senderAvatar } = await request.json();

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import UserAvatar from '@/components/UserAvatar';
 import ReportModal from '@/components/ReportModal';
+import VerificationModal, { isSafetyVerified } from '@/components/VerificationModal';
 import { useNotifications } from '@/components/NotificationProvider';
 import { getIdentity } from '@/lib/identity';
 import { X, Sparkles, Flag, Ban } from 'lucide-react';
@@ -64,6 +65,11 @@ export default function FeedTimeline({
   const [expandedPostIds, setExpandedPostIds] = useState({});
   const [replyDrafts, setReplyDrafts] = useState({});
   const [replySubmitting, setReplySubmitting] = useState({});
+
+  // Safety gate state: before a user's first post/reply, prompt the
+  // VerificationModal (Gap 3). `pending` holds the action to retry afterwards.
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const [pending, setPending] = useState(null);
 
   const [identity, setIdentity] = useState({ id: '', name: 'Anon', isAnon: true, avatar: 'cloud' });
   const [anonFallback, setAnonFallback] = useState({ id: '', name: 'Anon' });
@@ -134,11 +140,8 @@ export default function FeedTimeline({
     };
   };
 
-  const handleCreatePost = async (e) => {
-    e.preventDefault();
-    const trimmed = content.trim();
-    if (!trimmed || posting) return;
-
+  // Publishes a post once the user has passed the safety gate.
+  const publishPost = async (text) => {
     setError('');
     setPosting(true);
     try {
@@ -151,7 +154,7 @@ export default function FeedTimeline({
           authorName: author.authorName,
           authorAvatar: author.authorAvatar,
           isAnon: author.isAnon,
-          content: trimmed,
+          content: text,
         }),
       });
       const data = await res.json();
@@ -165,6 +168,35 @@ export default function FeedTimeline({
       setError('Network error. Please try again.');
     } finally {
       setPosting(false);
+    }
+  };
+
+  const handleCreatePost = async (e) => {
+    e.preventDefault();
+    const trimmed = content.trim();
+    if (!trimmed || posting) return;
+
+    // Gap 3: prompt the safety gate before a user's first public feed post.
+    if (!isSafetyVerified()) {
+      setPending({ type: 'post', content: trimmed, isAnon: postAnonymously });
+      setShowVerificationModal(true);
+      return;
+    }
+
+    await publishPost(trimmed);
+  };
+
+  // Retries the action the user was attempting before the safety gate opened.
+  const continueAfterVerify = () => {
+    setShowVerificationModal(false);
+    const p = pending;
+    setPending(null);
+    if (!p) return;
+    if (p.type === 'post') {
+      setPostAnonymously(Boolean(p.isAnon));
+      publishPost(p.content);
+    } else if (p.type === 'reply') {
+      publishReply(p.postId, p.content);
     }
   };
 
@@ -186,10 +218,8 @@ export default function FeedTimeline({
     }
   };
 
-  const handleAddReply = async (postId) => {
-    const text = (replyDrafts[postId] || '').trim();
-    if (!text || replySubmitting[postId]) return;
-
+  // Publishes a reply once the user has passed the safety gate.
+  const publishReply = async (postId, text) => {
     setReplySubmitting((prev) => ({ ...prev, [postId]: true }));
     try {
       const author = getEffectiveAuthor();
@@ -215,6 +245,20 @@ export default function FeedTimeline({
     } finally {
       setReplySubmitting((prev) => ({ ...prev, [postId]: false }));
     }
+  };
+
+  const handleAddReply = async (postId) => {
+    const text = (replyDrafts[postId] || '').trim();
+    if (!text || replySubmitting[postId]) return;
+
+    // Gap 3: prompt the safety gate before a user's first feed reply.
+    if (!isSafetyVerified()) {
+      setPending({ type: 'reply', postId, content: text });
+      setShowVerificationModal(true);
+      return;
+    }
+
+    await publishReply(postId, text);
   };
 
   const handleDeletePost = async (post) => {
@@ -683,6 +727,11 @@ export default function FeedTimeline({
         </div>
       </aside>
 
+      <VerificationModal
+        isOpen={showVerificationModal}
+        onClose={() => setShowVerificationModal(false)}
+        onComplete={continueAfterVerify}
+      />
       <ReportModal
         isOpen={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}

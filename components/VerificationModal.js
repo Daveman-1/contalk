@@ -12,13 +12,20 @@ import GoogleRecaptcha from '@/components/GoogleRecaptcha';
 
 const VERIFIED_STORAGE_KEY = 'ct_safety_verified_v1';
 
+// Safety verification expires after 30 days. A shared/public computer must not
+// remain "verified" forever, so re-prompt once the stored timestamp is stale.
+const VERIFICATION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 export function isSafetyVerified() {
   if (typeof window === 'undefined') return false;
   try {
     const val = localStorage.getItem(VERIFIED_STORAGE_KEY);
     if (!val) return false;
     const parsed = JSON.parse(val);
-    return Boolean(parsed.age && parsed.consent && parsed.captcha);
+    if (!(parsed.age && parsed.consent && parsed.captcha)) return false;
+    const timestamp = parsed.timestamp ? new Date(parsed.timestamp).getTime() : 0;
+    if (!timestamp || Date.now() - timestamp > VERIFICATION_TTL_MS) return false;
+    return true;
   } catch {
     return false;
   }
@@ -66,6 +73,9 @@ export default function VerificationModal({ isOpen, onClose, onComplete }) {
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [consentConfirmed, setConsentConfirmed] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
+  // The fresh reCAPTCHA token returned by Google. Passed to onComplete() so the
+  // caller can send it to the backend for server-side verification (Gap 1).
+  const [captchaToken, setCaptchaToken] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -73,7 +83,10 @@ export default function VerificationModal({ isOpen, onClose, onComplete }) {
       if (isSafetyVerified()) {
         setAgeConfirmed(true);
         setConsentConfirmed(true);
-        setCaptchaVerified(true);
+        // Local verification is still valid, but require a fresh reCAPTCHA
+        // challenge so the caller obtains a new server-verifiable token.
+        setCaptchaVerified(false);
+        setCaptchaToken('');
       }
     }
   }, [isOpen]);
@@ -88,7 +101,7 @@ export default function VerificationModal({ isOpen, onClose, onComplete }) {
       return;
     }
     setSafetyVerified();
-    onComplete?.();
+    onComplete?.(captchaToken || '');
   };
 
   return (
@@ -235,10 +248,12 @@ export default function VerificationModal({ isOpen, onClose, onComplete }) {
               <GoogleRecaptcha
                 onVerify={(token) => {
                   setCaptchaVerified(Boolean(token));
+                  setCaptchaToken(token || '');
                   setErrorMsg('');
                 }}
                 onExpire={() => {
                   setCaptchaVerified(false);
+                  setCaptchaToken('');
                 }}
               />
             </div>
