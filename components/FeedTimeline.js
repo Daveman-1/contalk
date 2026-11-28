@@ -7,7 +7,7 @@ import ReportModal from '@/components/ReportModal';
 import VerificationModal, { isSafetyVerified } from '@/components/VerificationModal';
 import { useNotifications } from '@/components/NotificationProvider';
 import { getIdentity } from '@/lib/identity';
-import { X, Sparkles, Flag, Ban } from 'lucide-react';
+import { X, Sparkles, Flag, Ban, Lock } from 'lucide-react';
 
 const FEED_TABS = [
   { id: 'latest', label: 'Latest' },
@@ -348,82 +348,115 @@ export default function FeedTimeline({
       <div className="space-y-4 min-w-0">
         {/* Optional Post Composer */}
         {!hideComposer && (
-          <form onSubmit={handleCreatePost} className="surface-card rounded-2xl p-5 space-y-3">
-            <div className="flex items-start gap-3">
-              <UserAvatar
-                avatar={currentAuthorPreview.authorAvatar}
-                seed={currentAuthorPreview.authorId}
-                name={currentAuthorPreview.authorName}
-                size={40}
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Posting as</span>
-                  <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {currentAuthorPreview.authorName}
-                  </span>
-                  <span
-                    className="text-[10px] px-1.5 py-0.5 rounded font-medium"
-                    style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
-                  >
-                    {currentAuthorPreview.isAnon ? 'Anonymous' : 'Account'}
+          identity.isAnon ? (
+            /* Logged-out / Anonymous Gate Card */
+            <div
+              className="surface-card rounded-2xl p-5 border text-center space-y-3"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <div
+                className="w-10 h-10 rounded-2xl mx-auto flex items-center justify-center"
+                style={{ background: 'rgba(99, 102, 241, 0.15)', color: 'var(--brand-primary)' }}
+              >
+                <Lock size={18} />
+              </div>
+              <div className="max-w-md mx-auto">
+                <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                  Sign in to post takes on the public feed
+                </h3>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Anyone can read takes, chat in lounges, and enter 1-on-1 chats. Creating permanent feed takes is reserved for registered members to prevent bot spam.
+                </p>
+              </div>
+              <div className="flex justify-center gap-2 pt-1 max-w-xs mx-auto">
+                <Link href="/signup" className="flex-1">
+                  <button type="button" className="btn-cta w-full py-2 text-xs font-semibold">
+                    Create Account
+                  </button>
+                </Link>
+                <Link href="/login" className="flex-1">
+                  <button type="button" className="btn-soft w-full py-2 text-xs font-semibold">
+                    Sign In
+                  </button>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleCreatePost} className="surface-card rounded-2xl p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <UserAvatar
+                  avatar={currentAuthorPreview.authorAvatar}
+                  seed={currentAuthorPreview.authorId}
+                  name={currentAuthorPreview.authorName}
+                  size={40}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Posting as</span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      {currentAuthorPreview.authorName}
+                    </span>
+                    <span
+                      className="text-[10px] px-1.5 py-0.5 rounded font-medium"
+                      style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
+                    >
+                      {currentAuthorPreview.isAnon ? 'Anonymous' : 'Account'}
+                    </span>
+                  </div>
+                  <textarea
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        handleCreatePost(e);
+                      }
+                    }}
+                    placeholder="What's happening? Share a thought or add #hashtags..."
+                    maxLength={500}
+                    rows={3}
+                    className="w-full bg-transparent text-sm sm:text-base outline-none resize-none leading-relaxed"
+                    style={{ color: 'var(--text-primary)' }}
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="text-red-500 text-xs bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center gap-4">
+                  {!identity.isAnon && (
+                    <label className="inline-flex items-center gap-2 text-xs cursor-pointer select-none" style={{ color: 'var(--text-secondary)' }}>
+                      <input
+                        type="checkbox"
+                        checked={postAnonymously}
+                        onChange={(e) => setPostAnonymously(e.target.checked)}
+                        className="accent-violet-500 rounded"
+                      />
+                      <span>Post anonymously</span>
+                    </label>
+                  )}
+                  <span className="text-xs" style={{ color: content.length > 450 ? '#f59e0b' : 'var(--text-muted)' }}>
+                    {content.length}/500
                   </span>
                 </div>
-                <textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                      handleCreatePost(e);
-                    }
-                  }}
-                  placeholder="What's happening? Share a thought or add #hashtags..."
-                  maxLength={500}
-                  rows={3}
-                  className="w-full bg-transparent text-sm sm:text-base outline-none resize-none leading-relaxed"
-                  style={{ color: 'var(--text-primary)' }}
-                />
-              </div>
-            </div>
 
-            {error && (
-              <div className="text-red-500 text-xs bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                <span>{error}</span>
-                {identity.isAnon && (
-                  <Link href="/signup" className="underline font-semibold text-indigo-400 whitespace-nowrap">
-                    Sign up →
-                  </Link>
-                )}
+                <button
+                  type="submit"
+                  disabled={posting || !content.trim()}
+                  className="btn-cta text-xs sm:text-sm py-2 px-5"
+                >
+                  {posting ? 'Posting...' : 'Post'}
+                </button>
               </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-              <div className="flex items-center gap-4">
-                {!identity.isAnon && (
-                  <label className="inline-flex items-center gap-2 text-xs cursor-pointer select-none" style={{ color: 'var(--text-secondary)' }}>
-                    <input
-                      type="checkbox"
-                      checked={postAnonymously}
-                      onChange={(e) => setPostAnonymously(e.target.checked)}
-                      className="accent-violet-500 rounded"
-                    />
-                    <span>Post anonymously</span>
-                  </label>
-                )}
-                <span className="text-xs" style={{ color: content.length > 450 ? '#f59e0b' : 'var(--text-muted)' }}>
-                  {content.length}/500
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={posting || !content.trim()}
-                className="btn-cta text-xs sm:text-sm py-2 px-5"
-              >
-                {posting ? 'Posting...' : 'Post'}
-              </button>
-            </div>
-          </form>
+            </form>
+          )
         )}
 
         {/* Filter Tabs + Inline Search + Active Tag */}

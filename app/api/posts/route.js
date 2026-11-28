@@ -25,26 +25,29 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Session required' }, { status: 401 });
     }
 
+    // Require registered account to publish takes to the public feed
+    if (!session.account) {
+      return NextResponse.json(
+        {
+          error: 'Posting to the public feed requires a free registered account. Please sign in or create an account.',
+          requireAuth: true,
+        },
+        { status: 403 }
+      );
+    }
+
     if (await isBanned(session.active.id)) {
       return NextResponse.json({ error: 'Your account has been banned.' }, { status: 403 });
     }
 
-    // Tiered Rate Limit & Guest Posting Rules:
-    // Registered accounts: max 10 posts per minute
-    // Anonymous visitors: max 1 post per 2 minutes to prevent bot feed flooding
-    const isGuest = !session.account;
+    // Rate limit: max 10 posts per minute per account
     const postLimit = await rateLimit(getRateLimitKey(request, session.active.id), {
-      max: isGuest ? 1 : 10,
-      windowMs: isGuest ? 120000 : 60000,
+      max: 10,
+      windowMs: 60000,
     });
     if (!postLimit.allowed) {
       return NextResponse.json(
-        {
-          error: isGuest
-            ? 'Anonymous posting is limited to 1 post every 2 minutes. Create a free account to post without delays!'
-            : 'You are posting too fast. Please slow down and try again later.',
-          requireAuth: isGuest,
-        },
+        { error: 'You are posting too fast. Please slow down and try again later.' },
         { status: 429 }
       );
     }
