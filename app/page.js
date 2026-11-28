@@ -244,23 +244,23 @@ export default function HomePage() {
         {/* ─── INTERACTIVE MOUSE-REACTIVE CONSTELLATION HERO ──────────────── */}
         <section className="flex flex-col items-center px-4 sm:px-8 pt-2 pb-6">
           <div
-            className="w-full max-w-5xl rounded-3xl relative overflow-hidden border p-6 sm:p-8 flex flex-col items-center text-center transition-all shadow-xl group"
+            className="w-full max-w-5xl rounded-3xl relative overflow-hidden border h-52 sm:h-64 flex flex-col items-center justify-center transition-all shadow-xl group"
             style={{
               background:
                 theme === 'dark'
-                  ? 'radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.18) 0%, rgba(12, 13, 24, 0.85) 75%)'
-                  : 'radial-gradient(ellipse at 50% 0%, rgba(220, 230, 255, 0.7) 0%, rgba(248, 250, 252, 0.95) 75%)',
+                  ? 'radial-gradient(ellipse at 50% 50%, rgba(99, 102, 241, 0.15) 0%, rgba(12, 13, 24, 0.95) 85%)'
+                  : 'radial-gradient(ellipse at 50% 50%, rgba(220, 230, 255, 0.6) 0%, rgba(248, 250, 252, 0.95) 85%)',
               borderColor: 'var(--border-subtle)',
             }}
           >
             {/* Full-width interactive canvas background */}
-            <div className="absolute inset-0 z-0 opacity-80 group-hover:opacity-100 transition-opacity">
-              <InteractiveChatNetwork height={240} />
+            <div className="absolute inset-0 z-0">
+              <InteractiveChatNetwork height={256} />
             </div>
 
             {/* Ambient glowing radial backdrop */}
             <div
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-36 rounded-full blur-3xl pointer-events-none -z-0"
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full blur-3xl pointer-events-none -z-0"
               style={{
                 background:
                   theme === 'dark'
@@ -268,24 +268,6 @@ export default function HomePage() {
                     : 'radial-gradient(circle, rgba(99, 102, 241, 0.18) 0%, rgba(46, 230, 197, 0.1) 100%)',
               }}
             />
-
-            {/* Foreground Brand & Interactive Cue (pointer-events-none on wrapper, buttons pass-through) */}
-            <div className="relative z-10 flex flex-col items-center select-none pointer-events-none">
-              <div className="mb-2 transition-transform duration-300 group-hover:scale-105 pointer-events-auto">
-                <ConTalkLogo variant="full" size={160} showTagline={false} />
-              </div>
-
-              <p
-                className="text-xs sm:text-sm font-semibold tracking-wide uppercase mt-1 px-3 py-1 rounded-full border backdrop-blur-md"
-                style={{
-                  background: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--brand-mint)',
-                }}
-              >
-                <span>Zero Traces · Real-Time Conversations · Move Your Mouse</span>
-              </p>
-            </div>
           </div>
 
           {/* ─── UNMISTAKABLE PUBLIC POST COMPOSER ──────────────────────────── */}
