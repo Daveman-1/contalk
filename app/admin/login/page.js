@@ -8,6 +8,7 @@ import { useRouter, usePathname } from 'next/navigation';
 export default function AdminLoginPage() {
   const router = useRouter();
   const pathname = usePathname();
+  const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,11 +23,11 @@ export default function AdminLoginPage() {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ username: username.trim(), password }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(data.error || 'Invalid admin password');
+        setError(data.error || 'Invalid admin username or password');
         return;
       }
       await res.json();
@@ -49,13 +50,28 @@ export default function AdminLoginPage() {
 
         <div className="surface-card rounded-2xl p-6 sm:p-8">
           <h2 className="text-xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-            Admin Login
+            Admin Portal Sign-In
           </h2>
           <p className="text-xs mb-6" style={{ color: 'var(--text-muted)' }}>
-            Sign in with your administrator credentials.
+            Enter your admin username and password for audited accountability.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                Admin Username
+              </label>
+              <input
+                type="text"
+                className="themed-input py-3 px-4 text-sm w-full"
+                placeholder="admin, dave, etc."
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                autoComplete="username"
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                 Admin Password
@@ -80,9 +96,9 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               className="btn-cta w-full py-3 text-sm shadow-lg disabled:opacity-45"
-              disabled={loading || !password}
+              disabled={loading || !password || !username}
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Authenticating...' : 'Sign In to Portal'}
             </button>
           </form>
 
@@ -95,7 +111,7 @@ export default function AdminLoginPage() {
 
           <footer className="mt-4 pt-4 border-t text-center" style={{ borderColor: 'var(--border-subtle)' }}>
             <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-              Configure ADMIN_PASSWORD_HASH to enable admin access.
+              Initial login username: <strong>admin</strong> | Default password: <strong>admin</strong>
             </p>
           </footer>
         </div>

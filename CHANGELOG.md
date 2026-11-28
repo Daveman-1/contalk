@@ -49,19 +49,24 @@ This document tracks all issues diagnosed & fixed, architecture updates, and new
 - Replaced all emojis and Unicode characters across navigation, chat headers, user lists, room cards, random chat controls, and modals with crisp, scalable vector icons.
 - Created [`components/RoomIcon.js`](file:///Users/macos/Desktop/projects/contalk/components/RoomIcon.js) providing semantic room icons with backward compatibility.
 
-#### 5. Admin Portal Completion & Moderation Suite
+#### 5. Admin Portal Completion, Multi-Admin Team & Accountability Audit
 - **Complete Admin Dashboard ([`app/admin/page.js`](file:///Users/macos/Desktop/projects/contalk/app/admin/page.js))**:
   - Live statistics: Online Users, Pending Reports, Active Bans, Total Posts.
   - **Reports Queue**: View reporter vs target, report reason, context, 1-click **"Ban Target"** shortcut, and 1-click **"Resolve"** button.
   - **User Bans Management**: Ban any user or anonymous handle with a custom reason; view active bans list with 1-click **"Unban"**.
   - **Public Feed Takes Moderation**: View all recent community takes with author, avatar, snippet, and 1-click **"Delete Take"** button ([`app/api/admin/posts/route.js`](file:///Users/macos/Desktop/projects/contalk/app/api/admin/posts/route.js)).
   - **Chat Lounges Management**: View all default and custom rooms with room icon, member count, and delete action for custom lounges.
+  - **Multi-Admin Team Management ([`app/api/admin/admins/route.js`](file:///Users/macos/Desktop/projects/contalk/app/api/admin/admins/route.js))**:
+    - Create distinct named admin accounts (e.g., `@dave`, `@sarah`) with roles (`admin`, `superadmin`).
+    - Stored directly in the database (Upstash Redis or local store) with salted bcrypt password hashes.
+    - Delete/revoke admin accounts with self-deletion guards.
+  - **Accountability Audit Trail ([`app/api/admin/audit/route.js`](file:///Users/macos/Desktop/projects/contalk/app/api/admin/audit/route.js))**:
+    - Every admin action (`BAN_USER`, `UNBAN_USER`, `RESOLVE_REPORT`, `DELETE_POST`, `DELETE_ROOM`, `CREATE_ADMIN`, `LOGIN`) is logged with the admin's exact username, timestamp, target, and context.
+    - Live searchable/scrollable audit trail rendered in the admin dashboard so you know who did what and when.
   - **Authentication & Security ([`lib/adminAuth.js`](file:///Users/macos/Desktop/projects/contalk/lib/adminAuth.js))**:
-    - Automatic redirect to `/admin/login?from=/admin` when unauthenticated.
-    - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`).
-    - **Database-Backed Password Management**: Admin password can now be stored and updated directly in Upstash Redis / local JSON store (`ct:admin:password_hash`).
-    - **In-Dashboard Password Manager**: Added change password tool directly inside `/admin`, enabling the owner to change the password instantly without modifying Vercel environment variables or triggering redeploys.
-    - Default initial login fallback to `"admin"` when no custom password or env variable is configured.
+    - Sign in with **Username + Password** on `/admin/login`.
+    - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`) containing admin identity and role.
+    - Backward-compatible initial login: username `admin` + password `admin`.
 
 #### 6. Rate Limiting & DoS Protection
 - Created [`lib/rateLimit.js`](file:///Users/macos/Desktop/projects/contalk/lib/rateLimit.js) providing fixed-window rate limiting.

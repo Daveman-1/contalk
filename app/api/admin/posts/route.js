@@ -37,6 +37,14 @@ export async function DELETE(request) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }
 
+    const adminIdentifier = admin.username || admin.name || admin.id || 'admin';
+    const { logAdminAction } = await import('@/lib/db');
+    await logAdminAction({
+      adminUsername: adminIdentifier,
+      action: 'DELETE_POST',
+      target: id,
+    }).catch(() => {});
+
     return NextResponse.json({ ok: true, id });
   } catch (err) {
     console.error('[api/admin/posts DELETE]', err);

@@ -24,6 +24,14 @@ export async function DELETE(request, { params }) {
       writeLocalStore(store);
     }
 
+    const adminIdentifier = admin.username || admin.name || admin.id || 'admin';
+    const { logAdminAction } = await import('@/lib/db');
+    await logAdminAction({
+      adminUsername: adminIdentifier,
+      action: 'DELETE_ROOM',
+      target: id,
+    }).catch(() => {});
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[api/admin/rooms/delete]', err);

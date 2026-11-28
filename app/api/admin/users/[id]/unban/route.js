@@ -14,6 +14,14 @@ export async function POST(request, { params }) {
     const { id } = params;
     await unbanUser(id);
 
+    const adminIdentifier = admin.username || admin.name || admin.id || 'admin';
+    const { logAdminAction } = await import('@/lib/db');
+    await logAdminAction({
+      adminUsername: adminIdentifier,
+      action: 'UNBAN_USER',
+      target: id,
+    }).catch(() => {});
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[api/admin/users/unban]', err);

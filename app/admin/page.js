@@ -19,6 +19,9 @@ import {
   Hash,
   ShieldCheck,
   KeyRound,
+  UserPlus,
+  History,
+  UserCheck,
 } from 'lucide-react';
 
 function statCard(icon, label, value, color) {
@@ -53,11 +56,18 @@ export default function AdminPage() {
   const [bans, setBans] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [posts, setPosts] = useState([]);
+  const [admins, setAdmins] = useState([]);
+  const [currentAdmin, setCurrentAdmin] = useState(null);
+  const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [banUserId, setBanUserId] = useState('');
   const [banReason, setBanReason] = useState('');
   const [banning, setBanning] = useState(false);
+  const [newAdminUser, setNewAdminUser] = useState('');
+  const [newAdminPass, setNewAdminPass] = useState('');
+  const [newAdminRole, setNewAdminRole] = useState('admin');
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
   const [newAdminPassword, setNewAdminPassword] = useState('');
   const [confirmAdminPassword, setConfirmAdminPassword] = useState('');
   const [passwordUpdating, setPasswordUpdating] = useState(false);
@@ -66,15 +76,17 @@ export default function AdminPage() {
 
   const fetchData = async () => {
     try {
-      const [sRes, rRes, bRes, roomsRes, postsRes] = await Promise.all([
+      const [sRes, rRes, bRes, roomsRes, postsRes, adminsRes, auditRes] = await Promise.all([
         fetch('/api/admin/stats', { cache: 'no-store' }),
         fetch('/api/admin/reports', { cache: 'no-store' }),
         fetch('/api/admin/bans', { cache: 'no-store' }),
         fetch('/api/rooms', { cache: 'no-store' }),
         fetch('/api/admin/posts', { cache: 'no-store' }),
+        fetch('/api/admin/admins', { cache: 'no-store' }),
+        fetch('/api/admin/audit', { cache: 'no-store' }),
       ]);
 
-      if (sRes.status === 401 || rRes.status === 401) {
+      if (sRes.status === 401 || rRes.status === 401 || adminsRes.status === 401) {
         window.location.href = '/admin/login?from=/admin';
         return;
       }
@@ -95,6 +107,15 @@ export default function AdminPage() {
       if (postsRes.ok) {
         const d = await postsRes.json();
         setPosts(Array.isArray(d.posts) ? d.posts : []);
+      }
+      if (adminsRes.ok) {
+        const d = await adminsRes.json();
+        setAdmins(Array.isArray(d.admins) ? d.admins : []);
+        if (d.currentAdmin) setCurrentAdmin(d.currentAdmin);
+      }
+      if (auditRes.ok) {
+        const d = await auditRes.json();
+        setAuditLogs(Array.isArray(d.logs) ? d.logs : []);
       }
     } catch (err) {
       console.error('[admin dashboard] fetch failed', err);
@@ -208,6 +229,54 @@ export default function AdminPage() {
     }
   };
 
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+    if (!newAdminUser || !newAdminPass) return;
+    setCreatingAdmin(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/admins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: newAdminUser,
+          password: newAdminPass,
+          role: newAdminRole,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create admin');
+      setSuccess(`Admin account "${data.admin?.username}" created successfully!`);
+      setNewAdminUser('');
+      setNewAdminPass('');
+      setRefreshKey((k) => k + 1);
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      setError(err.message || 'Failed to create admin');
+      setTimeout(() => setError(''), 4000);
+    } finally {
+      setCreatingAdmin(false);
+    }
+  };
+
+  const handleDeleteAdmin = async (id, username) => {
+    if (!window.confirm(`Revoke admin privileges for "${username}"?`)) return;
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/admins?id=${encodeURIComponent(id)}&username=${encodeURIComponent(username)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete admin');
+      setSuccess(`Admin "${username}" deleted.`);
+      setRefreshKey((k) => k + 1);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError(err.message || 'Failed to delete admin');
+      setTimeout(() => setError(''), 4000);
+    }
+  };
+
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
     if (!newAdminPassword) return;
@@ -269,6 +338,20 @@ export default function AdminPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                {currentAdmin && (
+                  <span
+                    className="text-xs px-2.5 py-1 rounded-xl flex items-center gap-1.5 border"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <UserCheck size={13} style={{ color: 'var(--brand-primary)' }} />
+                    <span className="font-semibold">@{currentAdmin.username}</span>
+                    <span className="text-[10px] uppercase font-bold text-indigo-400">({currentAdmin.role})</span>
+                  </span>
+                )}
                 <button
                   onClick={() => setRefreshKey((k) => k + 1)}
                   className="btn-soft px-3 py-2 text-xs flex items-center gap-1.5"
@@ -620,15 +703,203 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* 5. Admin Security / Password Configuration */}
+            {/* 5. Team of Admins & Accountability */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <UserPlus size={15} style={{ color: 'var(--brand-primary)' }} />
+                  <span>Admin Team &amp; User Accounts</span>
+                </h2>
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {admins.length} custom admins configured
+                </span>
+              </div>
+
+              {/* Create new admin account card */}
+              <div
+                className="surface-card rounded-2xl p-4 sm:p-5 border mb-3"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <p className="text-xs mb-3 font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  Create Admin Account (Audited Usernames &amp; Passwords)
+                </p>
+                <form onSubmit={handleCreateAdmin} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Username (e.g. dave, sarah)"
+                    value={newAdminUser}
+                    onChange={(e) => setNewAdminUser(e.target.value)}
+                    required
+                    minLength={3}
+                    className="sm:col-span-4 px-3 py-2 rounded-xl text-xs border outline-none focus:border-indigo-500"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <input
+                    type="password"
+                    placeholder="Password (min 5 chars)"
+                    value={newAdminPass}
+                    onChange={(e) => setNewAdminPass(e.target.value)}
+                    required
+                    minLength={5}
+                    className="sm:col-span-4 px-3 py-2 rounded-xl text-xs border outline-none focus:border-indigo-500"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <select
+                    value={newAdminRole}
+                    onChange={(e) => setNewAdminRole(e.target.value)}
+                    className="sm:col-span-2 px-3 py-2 rounded-xl text-xs border outline-none focus:border-indigo-500"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <option value="admin">Admin</option>
+                    <option value="superadmin">Superadmin</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={creatingAdmin}
+                    className="sm:col-span-2 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-opacity disabled:opacity-50"
+                    style={{ background: 'var(--brand-primary)' }}
+                  >
+                    {creatingAdmin ? 'Creating...' : '+ Add Admin'}
+                  </button>
+                </form>
+              </div>
+
+              {/* Admins Table */}
+              <div className="surface-card rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="grid grid-cols-12 p-3 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <span className="col-span-4">Admin Username</span>
+                    <span className="col-span-2">Role</span>
+                    <span className="col-span-3">Created By</span>
+                    <span className="col-span-2">Last Login</span>
+                    <span className="col-span-1 text-right">Action</span>
+                  </div>
+                </div>
+                <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+                  {admins.length === 0 ? (
+                    <div className="p-4 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                      No individual admin accounts created yet. You are using the default master admin. Create named accounts above for full accountability!
+                    </div>
+                  ) : (
+                    admins.map((adm) => (
+                      <div
+                        key={adm.id}
+                        className="grid grid-cols-12 p-3 text-xs items-center gap-2 hover:bg-[var(--bg-hover)] transition-colors"
+                      >
+                        <div className="col-span-4 flex items-center gap-2 min-w-0">
+                          <UserAvatar user={{ name: adm.username }} size="xs" />
+                          <span className="font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                            @{adm.username}
+                          </span>
+                        </div>
+                        <div className="col-span-2">
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                              adm.role === 'superadmin'
+                                ? 'bg-indigo-500/15 text-indigo-300'
+                                : 'bg-emerald-500/15 text-emerald-300'
+                            }`}
+                          >
+                            {adm.role}
+                          </span>
+                        </div>
+                        <span className="col-span-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          by @{adm.createdBy || 'system'}
+                        </span>
+                        <span className="col-span-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {adm.lastLogin ? new Date(adm.lastLogin).toLocaleDateString() : 'Never'}
+                        </span>
+                        <div className="col-span-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAdmin(adm.id, adm.username)}
+                            className="p-1 rounded text-rose-400 hover:bg-rose-500/10 transition-colors"
+                            title="Delete admin account"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Admin Accountability Audit Log */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <History size={15} style={{ color: 'var(--brand-primary)' }} />
+                  <span>Admin Accountability &amp; Audit Trail</span>
+                </h2>
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {auditLogs.length} actions logged
+                </span>
+              </div>
+              <div className="surface-card rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="grid grid-cols-12 p-3 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <span className="col-span-3">Timestamp</span>
+                    <span className="col-span-3">Admin</span>
+                    <span className="col-span-3">Action</span>
+                    <span className="col-span-3">Target / Details</span>
+                  </div>
+                </div>
+                <div className="divide-y max-h-72 overflow-y-auto" style={{ borderColor: 'var(--border-subtle)' }}>
+                  {auditLogs.length === 0 ? (
+                    <div className="p-4 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                      No audit events logged yet. Admin actions (bans, resolves, deletes, logins) will be recorded here with author accountability.
+                    </div>
+                  ) : (
+                    auditLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="grid grid-cols-12 p-2.5 text-xs items-center gap-2 hover:bg-[var(--bg-hover)] transition-colors font-mono"
+                      >
+                        <span className="col-span-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} ({new Date(log.timestamp).toLocaleDateString()})
+                        </span>
+                        <div className="col-span-3 flex items-center gap-1.5 truncate">
+                          <span className="font-semibold text-indigo-400">@{log.adminUsername}</span>
+                        </div>
+                        <div className="col-span-3">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/15 text-amber-300">
+                            {log.action}
+                          </span>
+                        </div>
+                        <span className="col-span-3 truncate text-[11px]" style={{ color: 'var(--text-secondary)' }} title={JSON.stringify(log.details || log.target)}>
+                          {log.target ? `${log.target} ` : ''}
+                          {log.details ? `(${typeof log.details === 'object' ? JSON.stringify(log.details) : log.details})` : ''}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 7. Master Root Password Configuration */}
             <div className="mb-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                   <KeyRound size={15} style={{ color: 'var(--brand-primary)' }} />
-                  <span>Admin Security &amp; Database Password</span>
+                  <span>Master Root Admin Password</span>
                 </h2>
                 <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  Saved to database / Redis
+                  Database fallback password
                 </span>
               </div>
               <div
@@ -636,7 +907,7 @@ export default function AdminPage() {
                 style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               >
                 <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
-                  Change your admin password without touching Vercel environment variables or redeploying. The password is encrypted with bcrypt and stored directly in your database.
+                  Change the default root <code>@admin</code> password stored in the database. Individual admin users can also be created above.
                 </p>
                 <form onSubmit={handleUpdatePassword} className="flex flex-col sm:flex-row gap-2 max-w-xl">
                   <input

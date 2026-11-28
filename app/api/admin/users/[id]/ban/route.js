@@ -14,7 +14,17 @@ export async function POST(request, { params }) {
     const { id } = params;
     const { reason } = await request.json().catch(() => ({}));
 
-    const record = await banUser(id, reason || 'Banned by administrator', admin.id || 'admin');
+    const adminIdentifier = admin.username || admin.name || admin.id || 'admin';
+    const record = await banUser(id, reason || 'Banned by administrator', adminIdentifier);
+
+    const { logAdminAction } = await import('@/lib/db');
+    await logAdminAction({
+      adminUsername: adminIdentifier,
+      action: 'BAN_USER',
+      target: id,
+      details: { reason: reason || 'Banned by administrator' },
+    }).catch(() => {});
+
     return NextResponse.json({ ok: true, record });
   } catch (err) {
     console.error('[api/admin/users/ban]', err);
