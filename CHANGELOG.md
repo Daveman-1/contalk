@@ -49,7 +49,19 @@ This document tracks all issues diagnosed & fixed, architecture updates, and new
 - Replaced all emojis and Unicode characters across navigation, chat headers, user lists, room cards, random chat controls, and modals with crisp, scalable vector icons.
 - Created [`components/RoomIcon.js`](file:///Users/macos/Desktop/projects/contalk/components/RoomIcon.js) providing semantic room icons with backward compatibility.
 
-#### 5. Rate Limiting & DoS Protection
+#### 5. Admin Portal Completion & Moderation Suite
+- **Complete Admin Dashboard ([`app/admin/page.js`](file:///Users/macos/Desktop/projects/contalk/app/admin/page.js))**:
+  - Live statistics: Online Users, Pending Reports, Active Bans, Total Posts.
+  - **Reports Queue**: View reporter vs target, report reason, context, 1-click **"Ban Target"** shortcut, and 1-click **"Resolve"** button.
+  - **User Bans Management**: Ban any user or anonymous handle with a custom reason; view active bans list with 1-click **"Unban"**.
+  - **Public Feed Takes Moderation**: View all recent community takes with author, avatar, snippet, and 1-click **"Delete Take"** button ([`app/api/admin/posts/route.js`](file:///Users/macos/Desktop/projects/contalk/app/api/admin/posts/route.js)).
+  - **Chat Lounges Management**: View all default and custom rooms with room icon, member count, and delete action for custom lounges.
+  - **Authentication & Security ([`lib/adminAuth.js`](file:///Users/macos/Desktop/projects/contalk/lib/adminAuth.js))**:
+    - Automatic redirect to `/admin/login?from=/admin` when unauthenticated.
+    - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`).
+    - Supports both `ADMIN_PASSWORD` (plaintext) and `ADMIN_PASSWORD_HASH` (bcrypt), with developer fallback for localhost.
+
+#### 6. Rate Limiting & DoS Protection
 - Created [`lib/rateLimit.js`](file:///Users/macos/Desktop/projects/contalk/lib/rateLimit.js) providing fixed-window rate limiting.
 - Atomic `INCR` + `EXPIRE` via Upstash Redis with local JSON store fallback.
 - Client IP resolution supporting `cf-connecting-ip`, `x-real-ip`, and `x-forwarded-for`.

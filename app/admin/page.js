@@ -3,12 +3,27 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import WorkspaceShell from '@/components/WorkspaceShell';
-import { Flag, ShieldBan, Users, MessageSquare, Trash2, Check, RotateCw, LogOut } from 'lucide-react';
+import RoomIcon from '@/components/RoomIcon';
+import UserAvatar from '@/components/UserAvatar';
+import {
+  Flag,
+  ShieldBan,
+  Users,
+  MessageSquare,
+  Trash2,
+  Check,
+  RotateCw,
+  LogOut,
+  UserX,
+  Rss,
+  Hash,
+  ShieldCheck,
+} from 'lucide-react';
 
 function statCard(icon, label, value, color) {
   return (
     <div
-      className="surface-card rounded-2xl p-4 sm:p-5"
+      className="surface-card rounded-2xl p-4 sm:p-5 border"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
     >
       <div className="flex items-center justify-between">
@@ -16,12 +31,12 @@ function statCard(icon, label, value, color) {
           <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
             {label}
           </p>
-          <p className="text-xl sm:text-2xl font-bold" style={{ color: color, fontVariantNumeric: 'tabular-nums' }}>
+          <p className="text-xl sm:text-2xl font-bold mt-0.5" style={{ color, fontVariantNumeric: 'tabular-nums' }}>
             {value}
           </p>
         </div>
         <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center"
+          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
           style={{ background: color + '15', color }}
         >
           {icon}
@@ -36,6 +51,7 @@ export default function AdminPage() {
   const [reports, setReports] = useState([]);
   const [bans, setBans] = useState([]);
   const [rooms, setRooms] = useState([]);
+  const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [banUserId, setBanUserId] = useState('');
@@ -46,12 +62,19 @@ export default function AdminPage() {
 
   const fetchData = async () => {
     try {
-      const [sRes, rRes, bRes, roomsRes] = await Promise.all([
+      const [sRes, rRes, bRes, roomsRes, postsRes] = await Promise.all([
         fetch('/api/admin/stats', { cache: 'no-store' }),
         fetch('/api/admin/reports', { cache: 'no-store' }),
         fetch('/api/admin/bans', { cache: 'no-store' }),
         fetch('/api/rooms', { cache: 'no-store' }),
+        fetch('/api/admin/posts', { cache: 'no-store' }),
       ]);
+
+      if (sRes.status === 401 || rRes.status === 401) {
+        window.location.href = '/admin/login?from=/admin';
+        return;
+      }
+
       if (sRes.ok) setStats(await sRes.json());
       if (rRes.ok) {
         const d = await rRes.json();
@@ -59,11 +82,15 @@ export default function AdminPage() {
       }
       if (bRes.ok) {
         const d = await bRes.json();
-        setBans(Array.isArray(d) ? d : []);
+        setBans(Array.isArray(d.bans) ? d.bans : Array.isArray(d) ? d : []);
       }
       if (roomsRes.ok) {
         const d = await roomsRes.json();
         setRooms(Array.isArray(d.rooms) ? d.rooms : []);
+      }
+      if (postsRes.ok) {
+        const d = await postsRes.json();
+        setPosts(Array.isArray(d.posts) ? d.posts : []);
       }
     } catch (err) {
       console.error('[admin dashboard] fetch failed', err);
@@ -94,6 +121,12 @@ export default function AdminPage() {
     }
   };
 
+  const handleQuickBan = (targetId, targetName) => {
+    setBanUserId(targetId);
+    setBanReason(`Safety violation reported against ${targetName || targetId}`);
+    window.scrollTo({ top: 450, behavior: 'smooth' });
+  };
+
   const handleBan = async (e) => {
     e.preventDefault();
     setError('');
@@ -114,7 +147,7 @@ export default function AdminPage() {
       setBanReason('');
       setRefreshKey((k) => k + 1);
       setTimeout(() => setSuccess(''), 3000);
-    } catch (err) {
+    } catch {
       setError('Network error. Please try again.');
     } finally {
       setBanning(false);
@@ -154,6 +187,23 @@ export default function AdminPage() {
     }
   };
 
+  const handleDeletePost = async (id) => {
+    if (!window.confirm('Delete this public take?')) return;
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/posts?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete post');
+      setSuccess('Take deleted from feed.');
+      setRefreshKey((k) => k + 1);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError(err.message || 'Failed to delete post');
+      setTimeout(() => setError(''), 4000);
+    }
+  };
+
   const handleLogout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
     window.location.href = '/admin/login';
@@ -164,25 +214,24 @@ export default function AdminPage() {
       <div className="h-full overflow-y-auto p-4 sm:p-6" style={{ background: 'var(--bg-app)' }}>
         {loading ? (
           <div className="surface-card rounded-2xl p-12 flex justify-center">
-            <div className="spinner"></div>
+            <div className="spinner" />
           </div>
         ) : (
           <>
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
-                <h1 className="text-lg sm:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
-                  ConTalk Admin
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                  ConTalk Admin Portal
                 </h1>
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Safety operations, reports, bans, and room moderation.
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  Safety operations, reports queue, user bans, room moderation, and feed controls.
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setRefreshKey((k) => k + 1)}
                   className="btn-soft px-3 py-2 text-xs flex items-center gap-1.5"
-                  style={{ color: 'var(--text-primary)' }}
                 >
                   <RotateCw size={14} /> Refresh
                 </button>
@@ -195,90 +244,103 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Stats */}
+            {/* Stats Overview */}
             {stats && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {statCard(<Users size={18} />, 'Online Users', stats.onlineUsers, '#818CF8')}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+                {statCard(<Users size={18} />, 'Online Users', stats.onlineUsers || 0, '#818CF8')}
                 {statCard(
                   <MessageSquare size={18} />,
                   'Pending Reports',
-                  stats.pendingReports,
+                  stats.pendingReports || 0,
                   stats.pendingReports > 0 ? '#F43F5E' : '#2EE6C5'
                 )}
-                {statCard(<ShieldBan size={18} />, 'Total Bans', stats.totalBans, '#EC4899')}
-                {statCard(<Flag size={18} />, 'Queue Waiting', stats.randomQueue, '#6366F1')}
+                {statCard(<ShieldBan size={18} />, 'Total Bans', bans.length || stats.totalBans || 0, '#EC4899')}
+                {statCard(<Rss size={18} />, 'Total Posts', stats.totalPosts || posts.length || 0, '#2EE6C5')}
               </div>
             )}
 
             {/* Alerts */}
             {error && (
-              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2 animate-fadeIn">
                 <Flag size={14} className="flex-shrink-0" /> {error}
               </div>
             )}
             {success && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
+              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2 animate-fadeIn">
                 <Check size={14} className="flex-shrink-0" /> {success}
               </div>
             )}
 
-            {/* Reports Queue */}
+            {/* 1. Reports Queue */}
             <div className="mb-6">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                  Reports Queue
-                </h2>
-                <span
-                  className="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase"
-                  style={{
-                    background: stats?.pendingReports > 0 ? 'rgba(244, 63, 94, 0.15)' : 'rgba(46, 230, 197, 0.15)',
-                    color: stats?.pendingReports > 0 ? '#F43F5E' : '#2EE6C5',
-                  }}
-                >
-                  {stats?.pendingReports || 0} pending
-                </span>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Safety Reports Queue
+                  </h2>
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase"
+                    style={{
+                      background: reports.length > 0 ? 'rgba(244, 63, 94, 0.15)' : 'rgba(46, 230, 197, 0.15)',
+                      color: reports.length > 0 ? '#F43F5E' : '#2EE6C5',
+                    }}
+                  >
+                    {reports.length} pending
+                  </span>
+                </div>
               </div>
               <div className="surface-card rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                   <div className="grid grid-cols-12 p-3 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                    <span className="col-span-5">Reporter → Target</span>
+                    <span className="col-span-4">Reporter → Target</span>
                     <span className="col-span-3">Reason</span>
                     <span className="col-span-2">Context</span>
-                    <span className="col-span-2">Action</span>
+                    <span className="col-span-3 text-right">Actions</span>
                   </div>
                 </div>
                 {reports.length === 0 ? (
-                  <div className="p-4 text-center" style={{ color: 'var(--text-muted)' }}>
-                    No reports. All clear.
+                  <div className="p-8 text-center text-xs flex flex-col items-center justify-center gap-2" style={{ color: 'var(--text-muted)' }}>
+                    <ShieldCheck size={28} className="text-[#2EE6C5]" />
+                    <span>No pending reports. All clear!</span>
                   </div>
                 ) : (
                   <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
                     {reports.map((r) => (
                       <div
                         key={r.id}
-                        className="grid grid-cols-12 p-3 text-xs items-center"
+                        className="grid grid-cols-12 p-3 text-xs items-center gap-2"
                         style={{ color: 'var(--text-secondary)' }}
                       >
-                        <span className="col-span-5 truncate" title={`${r.reporterName} → ${r.targetName}`}>
-                          {r.reporterName} → {r.targetName}
+                        <span className="col-span-4 truncate font-medium" title={`${r.reporterName} → ${r.targetName}`}>
+                          <span style={{ color: 'var(--text-muted)' }}>{r.reporterName}</span>
+                          <span className="mx-1 text-[#8C7BFF]">→</span>
+                          <strong style={{ color: 'var(--text-primary)' }}>{r.targetName}</strong>
                         </span>
-                        <span className="col-span-3 truncate" title={r.reason}>
+                        <span className="col-span-3 truncate text-rose-400 font-semibold" title={r.reason}>
                           {r.reason}
                         </span>
-                        <span className="col-span-2 truncate">
-                          {r.contextType} {r.contextId ? `· ${String(r.contextId).slice(0, 12)}` : ''}
+                        <span className="col-span-2 truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {r.contextType || 'chat'} {r.contextId ? `· ${String(r.contextId).slice(0, 8)}` : ''}
                         </span>
-                        <span className="col-span-2 text-right">
+                        <div className="col-span-3 flex items-center justify-end gap-1.5">
+                          {r.targetId && (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickBan(r.targetId, r.targetName)}
+                              className="text-[10px] font-semibold px-2 py-1 rounded bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                              title="Ban this target user"
+                            >
+                              Ban
+                            </button>
+                          )}
                           <button
+                            type="button"
                             onClick={() => handleResolveReport(r.id)}
-                            className="text-[10px] font-semibold px-2 py-1 rounded text-[#2EE6C5] hover:bg-[#2EE6C5]/10"
+                            className="text-[10px] font-semibold px-2.5 py-1 rounded bg-[#2EE6C5]/10 text-[#2EE6C5] hover:bg-[#2EE6C5]/20 transition-colors"
                           >
                             Resolve
                           </button>
-                          <span className="text-[10px] text-[var(--text-muted)]">
-                            {' · ' + new Date(r.createdAt).toLocaleDateString()}
-                          </span>
-                        </span>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -286,84 +348,88 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Bans */}
+            {/* 2. User Bans Management */}
             <div className="mb-6">
               <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--text-primary)' }}>
-                User Bans
+                User Bans Management
               </h2>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div className="surface-card rounded-2xl p-4 border" style={{ borderColor: 'var(--border-subtle)' }}>
+                {/* Ban Form */}
+                <div className="surface-card rounded-2xl p-4 sm:p-5 border" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <h3 className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                    <UserX size={14} className="text-rose-400" />
+                    <span>Issue User Ban</span>
+                  </h3>
                   <form onSubmit={handleBan} className="space-y-3">
                     <div>
-                      <label className="block text-[10px] font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                        User ID to ban
+                      <label className="block text-[10px] font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
+                        User ID or Handle
                       </label>
                       <input
                         type="text"
                         className="themed-input py-2.5 px-3 text-xs w-full"
-                        placeholder="anon_... or user id"
+                        placeholder="anon_... or user ID"
                         value={banUserId}
                         onChange={(e) => setBanUserId(e.target.value)}
+                        required
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                        Reason
+                      <label className="block text-[10px] font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
+                        Ban Reason
                       </label>
                       <input
                         type="text"
                         className="themed-input py-2.5 px-3 text-xs w-full"
-                        placeholder="e.g. spam, harassment"
+                        placeholder="e.g. Hate speech, harassment, spam"
                         value={banReason}
                         onChange={(e) => setBanReason(e.target.value)}
+                        required
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={banning || !banUserId || !banReason}
-                      className="btn-danger-soft w-full py-2 text-xs disabled:opacity-45"
+                      className="btn-danger-soft w-full py-2.5 text-xs font-semibold disabled:opacity-45"
                     >
-                      {banning ? 'Banning...' : 'Ban User'}
+                      {banning ? 'Banning user...' : 'Confirm Ban'}
                     </button>
                   </form>
                 </div>
 
-                <div className="surface-card rounded-2xl p-4 overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <div className="border-b mb-3" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                        Banned Users
-                      </span>
-                      <span className="text-[10px] font-bold" style={{ color: '#EC4899' }}>
-                        {bans.length}
-                      </span>
-                    </div>
+                {/* Banned Users List */}
+                <div className="lg:col-span-2 surface-card rounded-2xl p-4 sm:p-5 overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center justify-between border-b pb-3 mb-3" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      Active Bans ({bans.length})
+                    </span>
                   </div>
                   {bans.length === 0 ? (
-                    <p className="text-[10px] text-center py-4" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-xs text-center py-6" style={{ color: 'var(--text-muted)' }}>
                       No banned users.
                     </p>
                   ) : (
-                    <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="divide-y max-h-[220px] overflow-y-auto" style={{ borderColor: 'var(--border-subtle)' }}>
                       {bans.map((b) => (
-                        <div key={b.id} className="p-3 text-xs">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-semibold truncate" style={{ color: 'var(--text-primary)' }} title={b.id}>
+                        <div key={b.id} className="py-2.5 text-xs flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-semibold block truncate" style={{ color: 'var(--text-primary)' }} title={b.id}>
                               {b.id}
                             </span>
-                            <button
-                              onClick={() => handleUnban(b.id)}
-                              className="text-[10px] px-1.5 py-0.5 rounded text-[#2EE6C5] hover:bg-[#2EE6C5]/10"
-                            >
-                              Unban
-                            </button>
+                            <p className="text-[11px] text-rose-400 truncate mt-0.5" title={b.reason}>
+                              {b.reason}
+                            </p>
+                            <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                              {new Date(b.bannedAt).toLocaleDateString()} · by {b.bannedBy}
+                            </p>
                           </div>
-                          <p className="text-[10px] text-[var(--text-muted)] truncate" title={b.reason}>
-                            {b.reason}
-                          </p>
-                          <p className="text-[9px] text-[var(--text-muted)] mt-0.5">
-                            {new Date(b.bannedAt).toLocaleDateString()} · by {b.bannedBy}
-                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleUnban(b.id)}
+                            className="text-[11px] font-semibold px-2.5 py-1 rounded bg-[#2EE6C5]/10 text-[#2EE6C5] hover:bg-[#2EE6C5]/20 flex-shrink-0 transition-colors"
+                          >
+                            Unban
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -372,34 +438,150 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Rooms */}
-            <div>
-              <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--text-primary)' }}>
-                Chat Rooms
-              </h2>
+            {/* 3. Feed Takes Moderation */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <Rss size={15} style={{ color: 'var(--brand-mint)' }} />
+                  <span>Public Feed Takes Moderation</span>
+                </h2>
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {posts.length} takes loaded
+                </span>
+              </div>
               <div className="surface-card rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                   <div className="grid grid-cols-12 p-3 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                    <span className="col-span-7">Room</span>
-                    <span className="col-span-3">Created By</span>
-                    <span className="col-span-2">Action</span>
+                    <span className="col-span-3">Author</span>
+                    <span className="col-span-6">Content Snippet</span>
+                    <span className="col-span-2">Date</span>
+                    <span className="col-span-1 text-right">Action</span>
+                  </div>
+                </div>
+                {posts.length === 0 ? (
+                  <div className="p-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                    No public feed posts yet.
+                  </div>
+                ) : (
+                  <div className="divide-y max-h-[280px] overflow-y-auto" style={{ borderColor: 'var(--border-subtle)' }}>
+                    {posts.map((post) => (
+                      <div
+                        key={post.id}
+                        className="grid grid-cols-12 p-3 text-xs items-center gap-2 hover:bg-[var(--bg-hover)] transition-colors"
+                      >
+                        <div className="col-span-3 flex items-center gap-2 min-w-0">
+                          <UserAvatar
+                            avatar={post.author_avatar}
+                            seed={post.author_id}
+                            name={post.author_name}
+                            size={22}
+                          />
+                          <span className="truncate font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {post.author_name}
+                          </span>
+                        </div>
+                        <span className="col-span-6 truncate" style={{ color: 'var(--text-secondary)' }} title={post.content}>
+                          {post.content}
+                        </span>
+                        <span className="col-span-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {new Date(post.created_at).toLocaleDateString()}
+                        </span>
+                        <div className="col-span-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePost(post.id)}
+                            className="p-1 rounded text-rose-400 hover:bg-rose-500/10 transition-colors"
+                            title="Delete this take"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 4. Chat Rooms Management */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <Hash size={15} style={{ color: 'var(--brand-primary)' }} />
+                  <span>Chat Lounges &amp; Rooms</span>
+                </h2>
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {rooms.length} active lounges
+                </span>
+              </div>
+              <div className="surface-card rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="grid grid-cols-12 p-3 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <span className="col-span-5">Lounge</span>
+                    <span className="col-span-4">Topic / Description</span>
+                    <span className="col-span-2">Type</span>
+                    <span className="col-span-1 text-right">Action</span>
                   </div>
                 </div>
                 <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-                  {/* Default rooms + any created rooms. We render from stats knowledge; fetch live list below. */}
-                  {stats?.totalRooms === 0 && (
-                    <div className="p-4 text-center" style={{ color: 'var(--text-muted)' }}>
-                      No rooms.
+                  {rooms.length === 0 ? (
+                    <div className="p-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                      No chat rooms found.
                     </div>
+                  ) : (
+                    rooms.map((room) => (
+                      <div
+                        key={room.id}
+                        className="grid grid-cols-12 p-3 text-xs items-center gap-2 hover:bg-[var(--bg-hover)] transition-colors"
+                      >
+                        <div className="col-span-5 flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                            style={{ background: 'var(--bg-elevated)', color: 'var(--brand-primary)' }}
+                          >
+                            <RoomIcon iconKey={room.icon} size={15} />
+                          </div>
+                          <span className="font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                            #{room.name}
+                          </span>
+                        </div>
+                        <span className="col-span-4 truncate text-[11px]" style={{ color: 'var(--text-muted)' }} title={room.description}>
+                          {room.description || 'General chat lounge'}
+                        </span>
+                        <div className="col-span-2">
+                          {room.isDefault !== false ? (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-indigo-500/15 text-indigo-300">
+                              Official
+                            </span>
+                          ) : (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-amber-500/15 text-amber-300">
+                              Custom
+                            </span>
+                          )}
+                        </div>
+                        <div className="col-span-1 text-right">
+                          {room.isDefault !== false ? (
+                            <span className="text-[10px] text-[var(--text-muted)] italic">Locked</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRoom(room.id, room.name)}
+                              className="p-1 rounded text-rose-400 hover:bg-rose-500/10 transition-colors"
+                              title="Delete room"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))
                   )}
-                  {/* Rooms are listed by the client fetch below via /api/rooms */}
-                  <div id="admin-rooms-list" />
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 p-3 text-[10px] text-[var(--text-muted)] text-center">
-              Admin session expires after 8 hours. Re-authenticate at /admin/login.
+            <div className="mt-8 p-3 text-[11px] text-[var(--text-muted)] text-center border-t border-[var(--border-subtle)]">
+              Admin sessions are protected by 8-hour HttpOnly JWT cookies.
             </div>
           </>
         )}
