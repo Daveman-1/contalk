@@ -59,7 +59,9 @@ This document tracks all issues diagnosed & fixed, architecture updates, and new
   - **Authentication & Security ([`lib/adminAuth.js`](file:///Users/macos/Desktop/projects/contalk/lib/adminAuth.js))**:
     - Automatic redirect to `/admin/login?from=/admin` when unauthenticated.
     - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`).
-    - Supports both `ADMIN_PASSWORD` (plaintext) and `ADMIN_PASSWORD_HASH` (bcrypt), with developer fallback for localhost.
+    - **Database-Backed Password Management**: Admin password can now be stored and updated directly in Upstash Redis / local JSON store (`ct:admin:password_hash`).
+    - **In-Dashboard Password Manager**: Added change password tool directly inside `/admin`, enabling the owner to change the password instantly without modifying Vercel environment variables or triggering redeploys.
+    - Default initial login fallback to `"admin"` when no custom password or env variable is configured.
 
 #### 6. Rate Limiting & DoS Protection
 - Created [`lib/rateLimit.js`](file:///Users/macos/Desktop/projects/contalk/lib/rateLimit.js) providing fixed-window rate limiting.

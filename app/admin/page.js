@@ -18,6 +18,7 @@ import {
   Rss,
   Hash,
   ShieldCheck,
+  KeyRound,
 } from 'lucide-react';
 
 function statCard(icon, label, value, color) {
@@ -57,6 +58,9 @@ export default function AdminPage() {
   const [banUserId, setBanUserId] = useState('');
   const [banReason, setBanReason] = useState('');
   const [banning, setBanning] = useState(false);
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [confirmAdminPassword, setConfirmAdminPassword] = useState('');
+  const [passwordUpdating, setPasswordUpdating] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -201,6 +205,42 @@ export default function AdminPage() {
     } catch (err) {
       setError(err.message || 'Failed to delete post');
       setTimeout(() => setError(''), 4000);
+    }
+  };
+
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault();
+    if (!newAdminPassword) return;
+    if (newAdminPassword.length < 4) {
+      setError('Password must be at least 4 characters long.');
+      setTimeout(() => setError(''), 4000);
+      return;
+    }
+    if (newAdminPassword !== confirmAdminPassword) {
+      setError('Passwords do not match.');
+      setTimeout(() => setError(''), 4000);
+      return;
+    }
+
+    setPasswordUpdating(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: newAdminPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update password');
+      setSuccess('Admin password updated and saved directly to the database!');
+      setNewAdminPassword('');
+      setConfirmAdminPassword('');
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      setError(err.message || 'Failed to update password');
+      setTimeout(() => setError(''), 4000);
+    } finally {
+      setPasswordUpdating(false);
     }
   };
 
@@ -577,6 +617,65 @@ export default function AdminPage() {
                     ))
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* 5. Admin Security / Password Configuration */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <KeyRound size={15} style={{ color: 'var(--brand-primary)' }} />
+                  <span>Admin Security &amp; Database Password</span>
+                </h2>
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Saved to database / Redis
+                </span>
+              </div>
+              <div
+                className="surface-card rounded-2xl p-4 sm:p-5 border"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
+                  Change your admin password without touching Vercel environment variables or redeploying. The password is encrypted with bcrypt and stored directly in your database.
+                </p>
+                <form onSubmit={handleUpdatePassword} className="flex flex-col sm:flex-row gap-2 max-w-xl">
+                  <input
+                    type="password"
+                    placeholder="New password"
+                    value={newAdminPassword}
+                    onChange={(e) => setNewAdminPassword(e.target.value)}
+                    required
+                    minLength={4}
+                    className="flex-1 px-3 py-2 rounded-xl text-xs border outline-none focus:border-indigo-500"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <input
+                    type="password"
+                    placeholder="Confirm password"
+                    value={confirmAdminPassword}
+                    onChange={(e) => setConfirmAdminPassword(e.target.value)}
+                    required
+                    minLength={4}
+                    className="flex-1 px-3 py-2 rounded-xl text-xs border outline-none focus:border-indigo-500"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={passwordUpdating}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white whitespace-nowrap transition-opacity disabled:opacity-50"
+                    style={{ background: 'var(--brand-primary)' }}
+                  >
+                    {passwordUpdating ? 'Updating...' : 'Save Password'}
+                  </button>
+                </form>
               </div>
             </div>
 
