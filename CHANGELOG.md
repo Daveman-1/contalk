@@ -68,10 +68,14 @@ This document tracks all issues diagnosed & fixed, architecture updates, and new
     - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`) containing admin identity and role.
     - Backward-compatible initial login: username `admin` + password `admin`.
 
-#### 6. Rate Limiting & DoS Protection
+#### 6. Rate Limiting, DoS Protection & Guest vs Member Restrictions
 - Created [`lib/rateLimit.js`](file:///Users/macos/Desktop/projects/contalk/lib/rateLimit.js) providing fixed-window rate limiting.
 - Atomic `INCR` + `EXPIRE` via Upstash Redis with local JSON store fallback.
 - Client IP resolution supporting `cf-connecting-ip`, `x-real-ip`, and `x-forwarded-for`.
+- **Guest vs. Registered Member Tiered Permissions**:
+  - **Custom Room Creation Gate**: Guests can freely browse and participate in any public lounge, but creating permanent custom chat lounges now requires an authenticated account ([`app/api/rooms/route.js`](file:///Users/macos/Desktop/projects/contalk/app/api/rooms/route.js) + [`app/rooms/page.js`](file:///Users/macos/Desktop/projects/contalk/app/rooms/page.js)).
+  - **Feed Anti-Bot Cooldown**: Anonymous visitors are throttled to 1 post per 2 minutes, while registered users post at full speed (10/min) with a 1-tap sign-up nudge to remove delays.
+  - **Guest Chat Retention Nudge**: In 1-on-1 DMs (`/browse`), anonymous visitors receive an alert banner reminding them that chats will be lost on tab close, with a direct link to register and save their conversations.
 
 ---
 

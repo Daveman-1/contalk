@@ -29,14 +29,22 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Your account has been banned.' }, { status: 403 });
     }
 
-    // Rate limit: max 10 posts per minute per IP + session (Gap 2).
+    // Tiered Rate Limit & Guest Posting Rules:
+    // Registered accounts: max 10 posts per minute
+    // Anonymous visitors: max 1 post per 2 minutes to prevent bot feed flooding
+    const isGuest = !session.account;
     const postLimit = await rateLimit(getRateLimitKey(request, session.active.id), {
-      max: 10,
-      windowMs: 60000,
+      max: isGuest ? 1 : 10,
+      windowMs: isGuest ? 120000 : 60000,
     });
     if (!postLimit.allowed) {
       return NextResponse.json(
-        { error: 'You are posting too fast. Please slow down and try again later.' },
+        {
+          error: isGuest
+            ? 'Anonymous posting is limited to 1 post every 2 minutes. Create a free account to post without delays!'
+            : 'You are posting too fast. Please slow down and try again later.',
+          requireAuth: isGuest,
+        },
         { status: 429 }
       );
     }

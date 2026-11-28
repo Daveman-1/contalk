@@ -387,8 +387,13 @@ export default function FeedTimeline({
             </div>
 
             {error && (
-              <div className="text-red-500 text-xs bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
-                {error}
+              <div className="text-red-500 text-xs bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <span>{error}</span>
+                {identity.isAnon && (
+                  <Link href="/signup" className="underline font-semibold text-indigo-400 whitespace-nowrap">
+                    Sign up →
+                  </Link>
+                )}
               </div>
             )}
 

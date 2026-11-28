@@ -6,7 +6,8 @@ import ChatBox from '@/components/ChatBox';
 import UserAvatar from '@/components/UserAvatar';
 import RoomIcon, { ROOM_ICON_KEYS } from '@/components/RoomIcon';
 import ReportModal from '@/components/ReportModal';
-import { MessageSquare, X, Flag, Ban } from 'lucide-react';
+import { MessageSquare, X, Flag, Ban, Lock, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 import { useNotifications } from '@/components/NotificationProvider';
 import { getIdentity } from '@/lib/identity';
 import VerificationModal, { isSafetyVerified } from '@/components/VerificationModal';
@@ -544,69 +545,106 @@ export default function RoomsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateRoom} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Icon</label>
-                <div className="grid grid-cols-6 gap-2">
-                  {ROOM_ICONS.map((icon) => (
-                    <button
-                      type="button"
-                      key={icon}
-                      onClick={() => setNewRoom((r) => ({ ...r, icon }))}
-                      className="h-10 rounded-xl flex items-center justify-center transition-all border"
-                      style={{
-                        background: newRoom.icon === icon ? 'var(--bg-active)' : 'var(--bg-elevated)',
-                        borderColor: newRoom.icon === icon ? 'var(--accent-purple)' : 'var(--border-subtle)',
-                        color: newRoom.icon === icon ? 'var(--accent-purple)' : 'var(--text-secondary)',
-                      }}
-                    >
-                      <RoomIcon icon={icon} size={18} />
+            {getIdentity().isAnon ? (
+              <div
+                className="rounded-xl p-5 border text-center space-y-3"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <div
+                  className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center"
+                  style={{ background: 'rgba(99, 102, 241, 0.15)', color: 'var(--brand-primary)' }}
+                >
+                  <Lock size={20} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Account Required to Create Rooms
+                  </h3>
+                  <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    Anyone can freely chat in any public lounge! To create permanent custom rooms and moderate them, please register a free account.
+                  </p>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <Link href="/signup" className="flex-1">
+                    <button type="button" className="btn-cta w-full py-2.5 text-xs font-semibold">
+                      Create Free Account
                     </button>
-                  ))}
+                  </Link>
+                  <Link href="/login" className="flex-1">
+                    <button type="button" className="btn-soft w-full py-2.5 text-xs font-semibold">
+                      Sign In
+                    </button>
+                  </Link>
                 </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>Room Name</label>
-                <input
-                  type="text"
-                  className="themed-input py-2.5 px-3.5 text-sm"
-                  placeholder="e.g. Late Night Talks"
-                  value={newRoom.name}
-                  onChange={(e) => setNewRoom((r) => ({ ...r, name: e.target.value }))}
-                  required
-                  minLength={2}
-                  maxLength={32}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>Description</label>
-                <input
-                  type="text"
-                  className="themed-input py-2.5 px-3.5 text-sm"
-                  placeholder="What is this room about?"
-                  value={newRoom.description}
-                  onChange={(e) => setNewRoom((r) => ({ ...r, description: e.target.value }))}
-                  maxLength={140}
-                />
-              </div>
-
-              {createError && (
-                <div className="text-red-500 text-xs bg-red-500/10 border border-red-500/20 rounded-xl px-3.5 py-2.5">
-                  {createError}
+            ) : (
+              <form onSubmit={handleCreateRoom} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Icon</label>
+                  <div className="grid grid-cols-6 gap-2">
+                    {ROOM_ICONS.map((icon) => (
+                      <button
+                        type="button"
+                        key={icon}
+                        onClick={() => setNewRoom((r) => ({ ...r, icon }))}
+                        className="h-10 rounded-xl flex items-center justify-center transition-all border"
+                        style={{
+                          background: newRoom.icon === icon ? 'var(--bg-active)' : 'var(--bg-elevated)',
+                          borderColor: newRoom.icon === icon ? 'var(--accent-purple)' : 'var(--border-subtle)',
+                          color: newRoom.icon === icon ? 'var(--accent-purple)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        <RoomIcon icon={icon} size={18} />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
 
-              <div className="flex gap-3 pt-1">
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn-soft flex-1 py-2.5 text-sm">
-                  Cancel
-                </button>
-                <button type="submit" disabled={creating} className="btn-cta flex-1 py-2.5 text-sm">
-                  {creating ? 'Creating...' : 'Create Room'}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>Room Name</label>
+                  <input
+                    type="text"
+                    className="themed-input py-2.5 px-3.5 text-sm"
+                    placeholder="e.g. Late Night Talks"
+                    value={newRoom.name}
+                    onChange={(e) => setNewRoom((r) => ({ ...r, name: e.target.value }))}
+                    required
+                    minLength={2}
+                    maxLength={32}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>Description</label>
+                  <input
+                    type="text"
+                    className="themed-input py-2.5 px-3.5 text-sm"
+                    placeholder="What is this room about?"
+                    value={newRoom.description}
+                    onChange={(e) => setNewRoom((r) => ({ ...r, description: e.target.value }))}
+                    maxLength={140}
+                  />
+                </div>
+
+                {createError && (
+                  <div className="text-red-500 text-xs bg-red-500/10 border border-red-500/20 rounded-xl px-3.5 py-2.5">
+                    {createError}
+                  </div>
+                )}
+
+                <div className="flex gap-3 pt-1">
+                  <button type="button" onClick={() => setShowCreateModal(false)} className="btn-soft flex-1 py-2.5 text-sm">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={creating} className="btn-cta flex-1 py-2.5 text-sm">
+                    {creating ? 'Creating...' : 'Create Room'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

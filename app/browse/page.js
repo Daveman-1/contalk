@@ -8,7 +8,8 @@ import UserAvatar from '@/components/UserAvatar';
 import ReportModal from '@/components/ReportModal';
 import { useNotifications } from '@/components/NotificationProvider';
 import { getIdentity, getDmRoomId } from '@/lib/identity';
-import { MessageSquare, Flag, Ban } from 'lucide-react';
+import { MessageSquare, Flag, Ban, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
 
 export default function BrowsePage() {
   const {
@@ -310,6 +311,30 @@ export default function BrowsePage() {
                   </button>
                 </div>
               </div>
+
+              {/* Guest Retention Nudge Banner */}
+              {getIdentity().isAnon && (
+                <div
+                  className="mx-3 my-2 sm:mx-0 sm:mb-3 p-2.5 rounded-xl border flex items-center justify-between gap-3 text-xs flex-shrink-0 animate-fadeIn"
+                  style={{
+                    background: 'rgba(99, 102, 241, 0.08)',
+                    borderColor: 'rgba(99, 102, 241, 0.25)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle size={15} className="text-indigo-400 flex-shrink-0" />
+                    <span className="truncate text-[11px] sm:text-xs">
+                      You are chatting as <strong>{getIdentity().name}</strong>. Chats are lost when you close this window.
+                    </span>
+                  </div>
+                  <Link href="/signup" className="flex-shrink-0">
+                    <span className="font-semibold text-indigo-400 hover:text-indigo-300 underline text-[11px] sm:text-xs whitespace-nowrap">
+                      Save My Chats →
+                    </span>
+                  </Link>
+                </div>
+              )}
 
               <div
                 className="flex-1 min-h-0 sm:rounded-2xl sm:border overflow-hidden"
