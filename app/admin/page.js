@@ -395,7 +395,7 @@ export default function AdminPage() {
             )}
 
             {/* 1. Reports Queue */}
-            <div className="mb-6">
+            <div id="reports" className="mb-6 scroll-mt-6">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -472,7 +472,7 @@ export default function AdminPage() {
             </div>
 
             {/* 2. User Bans Management */}
-            <div className="mb-6">
+            <div id="bans" className="mb-6 scroll-mt-6">
               <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--text-primary)' }}>
                 User Bans Management
               </h2>
@@ -562,7 +562,7 @@ export default function AdminPage() {
             </div>
 
             {/* 3. Feed Takes Moderation */}
-            <div className="mb-6">
+            <div id="feed" className="mb-6 scroll-mt-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                   <Rss size={15} style={{ color: 'var(--brand-mint)' }} />
@@ -627,7 +627,7 @@ export default function AdminPage() {
             </div>
 
             {/* 4. Chat Rooms Management */}
-            <div className="mb-6">
+            <div id="lounges" className="mb-6 scroll-mt-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                   <Hash size={15} style={{ color: 'var(--brand-primary)' }} />
@@ -704,7 +704,7 @@ export default function AdminPage() {
             </div>
 
             {/* 5. Team of Admins & Accountability */}
-            <div className="mb-6">
+            <div id="team" className="mb-6 scroll-mt-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                   <UserPlus size={15} style={{ color: 'var(--brand-primary)' }} />
@@ -839,7 +839,7 @@ export default function AdminPage() {
             </div>
 
             {/* 6. Admin Accountability Audit Log */}
-            <div className="mb-6">
+            <div id="audit" className="mb-6 scroll-mt-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                   <History size={15} style={{ color: 'var(--brand-primary)' }} />
@@ -892,7 +892,7 @@ export default function AdminPage() {
             </div>
 
             {/* 7. Master Root Password Configuration */}
-            <div className="mb-6">
+            <div id="password" className="mb-6 scroll-mt-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                   <KeyRound size={15} style={{ color: 'var(--brand-primary)' }} />

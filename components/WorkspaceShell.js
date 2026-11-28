@@ -12,7 +12,19 @@ import AvatarPickerModal from '@/components/AvatarPickerModal';
 import { useNotifications } from '@/components/NotificationProvider';
 import { SunIcon, MoonIcon } from '@/components/ThemeIcon';
 import RoomIcon from '@/components/RoomIcon';
-import { X, ShieldBan } from 'lucide-react';
+import {
+  X,
+  ShieldBan,
+  ShieldAlert,
+  Flag,
+  UserX,
+  Rss,
+  Hash,
+  UserPlus,
+  History,
+  KeyRound,
+  ExternalLink,
+} from 'lucide-react';
 import { getIdentity } from '@/lib/identity';
 
 const PINNED_ROOMS = [
@@ -29,6 +41,16 @@ const MAIN_MENU = [
   { href: '/rooms', label: 'Chat Rooms', icon: 'rooms' },
   { href: '/random', label: 'Random Chat', icon: 'random' },
   { href: '/guidelines', label: 'Guidelines', icon: 'guidelines' },
+];
+
+const ADMIN_MENU = [
+  { href: '/admin#reports', label: 'Reports Queue', icon: 'flag' },
+  { href: '/admin#bans', label: 'Banned Users', icon: 'ban' },
+  { href: '/admin#feed', label: 'Feed Takes', icon: 'feed' },
+  { href: '/admin#lounges', label: 'Chat Lounges', icon: 'rooms' },
+  { href: '/admin#team', label: 'Admin Team', icon: 'team' },
+  { href: '/admin#audit', label: 'Audit Trail', icon: 'audit' },
+  { href: '/admin#password', label: 'Security & Key', icon: 'key' },
 ];
 
 function MenuIcon({ type }) {
@@ -73,6 +95,16 @@ function MenuIcon({ type }) {
           <path d="M9 12l2 2 4-4" />
         </svg>
       );
+    case 'flag':
+      return <Flag size={17} />;
+    case 'ban':
+      return <UserX size={17} />;
+    case 'team':
+      return <UserPlus size={17} />;
+    case 'audit':
+      return <History size={17} />;
+    case 'key':
+      return <KeyRound size={17} />;
     default:
       return null;
   }
@@ -88,6 +120,7 @@ export default function WorkspaceShell({
   children,
 }) {
   const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith('/admin');
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const { blockedUsers, unblockUser } = useNotifications();
@@ -197,66 +230,125 @@ export default function WorkspaceShell({
 
       {/* Scrollable Nav Sections */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-6">
-        {/* Favorites / Pinned Rooms */}
-        <div>
-          {!collapsed && (
-            <div className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Favorites
+        {isAdminRoute ? (
+          /* Admin Navigation Mode */
+          <div className="space-y-4">
+            <div>
+              {!collapsed && (
+                <div className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--brand-primary)' }}>
+                  <ShieldAlert size={13} />
+                  <span>Admin Modules</span>
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {ADMIN_MENU.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-colors hover:bg-[var(--bg-hover)]"
+                    style={{ color: 'var(--text-secondary)' }}
+                    title={item.label}
+                  >
+                    <span className="flex-shrink-0 flex items-center justify-center text-sm" style={{ color: 'var(--brand-primary)' }}>
+                      <MenuIcon type={item.icon} />
+                    </span>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                ))}
+              </div>
             </div>
-          )}
-          <div className="space-y-0.5">
-            {PINNED_ROOMS.map((room) => (
-              <Link
-                key={room.id}
-                href={`/rooms?room=${encodeURIComponent(room.id)}`}
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-colors"
-                style={{ color: 'var(--text-secondary)' }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hover)')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                title={room.label}
-              >
-                <span className="flex-shrink-0 flex items-center justify-center text-sm" style={{ color: 'var(--brand-primary)' }}>
-                  <RoomIcon icon={room.icon} size={15} />
-                </span>
-                {!collapsed && <span className="truncate">{room.label}</span>}
-              </Link>
-            ))}
-          </div>
-        </div>
 
-        {/* Main Menu */}
-        <div>
-          {!collapsed && (
-            <div className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Main Menu
-            </div>
-          )}
-          <div className="space-y-0.5">
-            {MAIN_MENU.map((item) => {
-              const active = pathname === item.href;
-              return (
+            <div>
+              {!collapsed && (
+                <div className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  Platform
+                </div>
+              )}
+              <div className="space-y-0.5">
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-[13px] font-medium transition-all"
-                  style={{
-                    background: active ? 'var(--bg-active)' : 'transparent',
-                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    fontWeight: active ? 600 : 500,
-                  }}
-                  title={item.label}
+                  href="/"
+                  target="_blank"
+                  className="flex items-center justify-between px-2.5 py-2 rounded-xl text-[13px] font-medium transition-colors hover:bg-[var(--bg-hover)]"
+                  style={{ color: 'var(--text-secondary)' }}
+                  title="Open live app in new tab"
                 >
-                  <span className="flex-shrink-0">
-                    <MenuIcon type={item.icon} />
+                  <span className="flex items-center gap-2.5">
+                    <span className="flex-shrink-0 flex items-center justify-center text-sm" style={{ color: 'var(--text-muted)' }}>
+                      <MenuIcon type="home" />
+                    </span>
+                    {!collapsed && <span>View Live App</span>}
                   </span>
-                  {!collapsed && <span className="truncate">{item.label}</span>}
+                  {!collapsed && <ExternalLink size={12} style={{ color: 'var(--text-muted)' }} />}
                 </Link>
-              );
-            })}
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          /* Regular Member Navigation Mode */
+          <>
+            {/* Favorites / Pinned Rooms */}
+            <div>
+              {!collapsed && (
+                <div className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  Favorites
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {PINNED_ROOMS.map((room) => (
+                  <Link
+                    key={room.id}
+                    href={`/rooms?room=${encodeURIComponent(room.id)}`}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-colors"
+                    style={{ color: 'var(--text-secondary)' }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hover)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                    title={room.label}
+                  >
+                    <span className="flex-shrink-0 flex items-center justify-center text-sm" style={{ color: 'var(--brand-primary)' }}>
+                      <RoomIcon icon={room.icon} size={15} />
+                    </span>
+                    {!collapsed && <span className="truncate">{room.label}</span>}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {/* Main Menu */}
+            <div>
+              {!collapsed && (
+                <div className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  Main Menu
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {MAIN_MENU.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-[13px] font-medium transition-all"
+                      style={{
+                        background: active ? 'var(--bg-active)' : 'transparent',
+                        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                        fontWeight: active ? 600 : 500,
+                      }}
+                      title={item.label}
+                    >
+                      <span className="flex-shrink-0">
+                        <MenuIcon type={item.icon} />
+                      </span>
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Bottom Theme Toggle + Blocked Manager + Identity Card */}
