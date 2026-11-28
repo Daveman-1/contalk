@@ -6,6 +6,8 @@ import {
   pushInboxEvent,
   getRandomRoomForUser,
   isBlockedBetween,
+  getOnlineState,
+  findUserByUsername,
 } from '@/lib/db';
 import {
   getSessionFromRequest,
@@ -112,12 +114,54 @@ export async function POST(request) {
       await pushInboxEvent(resolvedRecipientId, {
         id: message.id,
         roomId: message.roomId,
+        type: 'dm',
         senderId: message.senderId,
         sender: message.sender,
         senderAvatar: message.senderAvatar,
+        title: `New message from ${message.sender}`,
         content: message.content,
+        href: `/browse?chatWith=${encodeURIComponent(message.senderId)}`,
         timestamp: message.timestamp,
       });
+    } else if (!resolvedRecipientId && roomId.startsWith('chatroom:')) {
+      // Group room message — check for @mentions (e.g. @Dave or @Anon-1234)
+      const cleanRoomName = roomId.replace(/^chatroom:/, '');
+      const mentionMatches = trimmed.match(/@([a-zA-Z0-9_-]+)/g);
+      if (mentionMatches && mentionMatches.length > 0) {
+        const uniqueHandles = [...new Set(mentionMatches.map((m) => m.slice(1).toLowerCase()))];
+        try {
+          const onlineState = await getOnlineState();
+          const activeUsers = Array.isArray(onlineState?.users) ? onlineState.users : [];
+
+          for (const handle of uniqueHandles) {
+            // Find user in active presence or registered users database
+            let targetUser = activeUsers.find((u) => u.name && u.name.toLowerCase() === handle);
+            if (!targetUser) {
+              targetUser = await findUserByUsername(handle);
+            }
+
+            if (targetUser && targetUser.id && targetUser.id !== senderId) {
+              const blocked = await isBlockedBetween(senderId, targetUser.id);
+              if (!blocked) {
+                await pushInboxEvent(targetUser.id, {
+                  id: `mention_${message.id}_${targetUser.id}`,
+                  roomId: message.roomId,
+                  type: 'mention',
+                  senderId: message.senderId,
+                  sender: message.sender,
+                  senderAvatar: message.senderAvatar,
+                  title: `${message.sender} mentioned you in #${cleanRoomName}`,
+                  content: message.content,
+                  href: `/rooms?room=${encodeURIComponent(cleanRoomName)}`,
+                  timestamp: message.timestamp,
+                });
+              }
+            }
+          }
+        } catch (err) {
+          console.error('[messages @mention notification]', err);
+        }
+      }
     }
 
     return NextResponse.json({ message }, { status: 201 });

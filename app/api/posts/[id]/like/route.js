@@ -12,7 +12,7 @@ export async function POST(request, { params }) {
     }
 
     const { id } = params;
-    const post = await togglePostLike(id, session.active.id);
+    const post = await togglePostLike(id, session.active.id, session.active.name || 'Someone');
     if (!post) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }

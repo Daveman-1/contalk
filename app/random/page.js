@@ -41,7 +41,7 @@ const CATEGORIES = [
 ];
 
 export default function RandomChatPage() {
-  const { onlineUsers, blockUser } = useNotifications();
+  const { onlineUsers, blockUser, notifyMatchFound } = useNotifications();
   const [chatState, setChatState] = useState(STATES.IDLE);
   const [messages, setMessages] = useState([]);
   const [sendError, setSendError] = useState('');
@@ -106,6 +106,12 @@ export default function RandomChatPage() {
     if (!session) return;
 
     if (session.status === 'matched' && session.roomId) {
+      if (chatStateRef.current === STATES.SEARCHING) {
+        notifyMatchFound?.({
+          strangerName: session.stranger || 'Stranger',
+          strangerAvatar: session.strangerAvatar || null,
+        });
+      }
       roomIdRef.current = session.roomId;
       setStrangerId(session.partnerId || null);
       setStrangerName(session.stranger || 'Stranger');

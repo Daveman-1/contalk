@@ -31,9 +31,10 @@ const NotificationContext = createContext({
   refreshBlocked: async () => {},
   blockUser: async () => {},
   unblockUser: async () => {},
+  notifyMatchFound: () => {},
 });
 
-function playChime() {
+function playChime(kind = 'normal') {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -43,6 +44,23 @@ function playChime() {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
+
+    if (kind === 'match') {
+      // Celebratory two-stage match sound
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.1);
+      osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.22);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+      setTimeout(() => ctx.close().catch(() => {}), 500);
+      return;
+    }
+
     osc.frequency.setValueAtTime(587.33, now);
     osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
 
@@ -297,7 +315,47 @@ export function NotificationProvider({ children }) {
     }
   }, []);
 
-  // Poll DM Inbox for Real-Time Notifications
+  const notifyMatchFound = useCallback(
+    ({ strangerName, strangerAvatar }) => {
+      const title = 'Random Match Found! 🎉';
+      const body = `You are now connected with ${strangerName || 'a stranger'}. Say hello!`;
+
+      if (soundEnabledRef.current) {
+        playChime('match');
+      }
+
+      pushNotification({
+        id: `match_${Date.now()}`,
+        type: 'match',
+        title,
+        body,
+        senderName: strangerName || 'Stranger',
+        senderAvatar: strangerAvatar || null,
+        href: '/random',
+        timestamp: new Date().toISOString(),
+      });
+
+      if (
+        typeof document !== 'undefined' &&
+        document.hidden &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        try {
+          const n = new Notification(title, {
+            body,
+            icon: '/icon.svg',
+          });
+          n.onclick = () => {
+            window.focus();
+          };
+        } catch {}
+      }
+    },
+    [pushNotification]
+  );
+
+  // Poll DM & Event Inbox for Real-Time Notifications
   const pollInbox = useCallback(async () => {
     if (typeof window === 'undefined') return;
     const identity = getIdentity();
@@ -326,23 +384,43 @@ export function NotificationProvider({ children }) {
         if (msg.senderId === identity.id) continue;
         if (blockedIdsRef.current.has(msg.senderId)) continue;
 
-        const viewingSameDm =
-          pathnameRef.current === '/browse' &&
-          activeDmPartnerIdRef.current === msg.senderId &&
-          !document.hidden;
+        const type = msg.type || 'dm';
 
-        if (viewingSameDm) continue;
+        // Don't show DM notification if active on that conversation
+        if (type === 'dm') {
+          const viewingSameDm =
+            pathnameRef.current === '/browse' &&
+            activeDmPartnerIdRef.current === msg.senderId &&
+            !document.hidden;
+          if (viewingSameDm) continue;
+        }
+
+        // Don't show room mention if active in that room
+        if (type === 'mention' && msg.roomId) {
+          const cleanRoom = msg.roomId.replace(/^chatroom:/, '');
+          const viewingSameRoom =
+            pathnameRef.current === '/rooms' &&
+            activeRoomIdRef.current === cleanRoom &&
+            !document.hidden;
+          if (viewingSameRoom) continue;
+        }
+
+        let defaultTitle = `New message from ${msg.sender || 'Someone'}`;
+        if (type === 'reply') defaultTitle = `${msg.sender || 'Someone'} replied to your take`;
+        else if (type === 'like') defaultTitle = `${msg.sender || 'Someone'} liked your take`;
+        else if (type === 'mention') defaultTitle = `${msg.sender || 'Someone'} mentioned you`;
+        else if (type === 'match') defaultTitle = 'Random Match Found! 🎉';
 
         pushNotification({
           id: msg.id,
-          type: 'dm',
+          type: type,
           senderId: msg.senderId,
           senderName: msg.sender || 'Someone',
           senderAvatar: msg.senderAvatar || null,
-          title: `New message from ${msg.sender || 'Someone'}`,
+          title: msg.title || defaultTitle,
           body: getNotificationPreview(msg.content),
-          href: `/browse?chatWith=${encodeURIComponent(msg.senderId)}`,
-          timestamp: msg.timestamp,
+          href: msg.href || (msg.senderId ? `/browse?chatWith=${encodeURIComponent(msg.senderId)}` : '/feed'),
+          timestamp: msg.timestamp || new Date().toISOString(),
         });
       }
     } catch {}
@@ -483,6 +561,7 @@ export function NotificationProvider({ children }) {
         refreshBlocked,
         blockUser: blockUserAction,
         unblockUser: unblockUserAction,
+        notifyMatchFound,
       }}
     >
       {children}
@@ -490,51 +569,97 @@ export function NotificationProvider({ children }) {
       {/* Floating Real-Time Notification Toasts */}
       {toasts.length > 0 && (
         <div className="fixed top-16 left-3 right-3 sm:top-auto sm:left-auto sm:bottom-5 sm:right-5 sm:w-[320px] z-[60] flex flex-col gap-2.5 pointer-events-none">
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className="pointer-events-auto surface-card rounded-2xl p-3.5 animate-toast flex items-start gap-3 border-l-4"
-              style={{ borderLeftColor: '#6366F1' }}
-            >
-              <UserAvatar
-                avatar={toast.senderAvatar}
-                seed={toast.senderId || toast.senderName}
-                name={toast.senderName}
-                size={36}
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                    {toast.title}
-                  </span>
-                  <button
-                    onClick={() => dismissToast(toast.id)}
-                    className="text-xs p-0.5 rounded hover:bg-[var(--bg-hover)] flex items-center justify-center"
-                    style={{ color: 'var(--text-muted)' }}
-                    aria-label="Dismiss notification"
-                  >
-                    <X size={13} />
-                  </button>
+          {toasts.map((toast) => {
+            const borderCol =
+              toast.type === 'reply'
+                ? '#10B981'
+                : toast.type === 'mention'
+                ? '#F59E0B'
+                : toast.type === 'match'
+                ? '#06B6D4'
+                : toast.type === 'like'
+                ? '#F43F5E'
+                : '#6366F1';
+
+            const actionLabel =
+              toast.type === 'reply'
+                ? 'View take →'
+                : toast.type === 'mention'
+                ? 'Open room →'
+                : toast.type === 'match'
+                ? 'Go to match →'
+                : toast.type === 'like'
+                ? 'View take →'
+                : 'Open chat →';
+
+            return (
+              <div
+                key={toast.id}
+                className="pointer-events-auto surface-card rounded-2xl p-3.5 animate-toast flex items-start gap-3 border-l-4 shadow-xl"
+                style={{ borderLeftColor: borderCol }}
+              >
+                <UserAvatar
+                  avatar={toast.senderAvatar}
+                  seed={toast.senderId || toast.senderName}
+                  name={toast.senderName}
+                  size={36}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                        {toast.title}
+                      </span>
+                      {toast.type === 'reply' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-emerald-500/20 text-emerald-300">
+                          Reply
+                        </span>
+                      )}
+                      {toast.type === 'mention' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-amber-500/20 text-amber-300">
+                          Mention
+                        </span>
+                      )}
+                      {toast.type === 'match' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-cyan-500/20 text-cyan-300">
+                          Match
+                        </span>
+                      )}
+                      {toast.type === 'like' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-rose-500/20 text-rose-300">
+                          Like
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => dismissToast(toast.id)}
+                      className="text-xs p-0.5 rounded hover:bg-[var(--bg-hover)] flex items-center justify-center flex-shrink-0"
+                      style={{ color: 'var(--text-muted)' }}
+                      aria-label="Dismiss notification"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                  <p className="text-xs line-clamp-2 mt-0.5 break-words" style={{ color: 'var(--text-secondary)' }}>
+                    {toast.body}
+                  </p>
+                  {toast.href && (
+                    <button
+                      onClick={() => {
+                        markRead(toast.id);
+                        dismissToast(toast.id);
+                        router.push(toast.href);
+                      }}
+                      className="mt-2 text-[11px] font-semibold hover:underline"
+                      style={{ color: 'var(--accent-purple)' }}
+                    >
+                      {actionLabel}
+                    </button>
+                  )}
                 </div>
-                <p className="text-xs line-clamp-2 mt-0.5 break-words" style={{ color: 'var(--text-secondary)' }}>
-                  {toast.body}
-                </p>
-                {toast.href && (
-                  <button
-                    onClick={() => {
-                      markRead(toast.id);
-                      dismissToast(toast.id);
-                      router.push(toast.href);
-                    }}
-                    className="mt-2 text-[11px] font-semibold hover:underline"
-                    style={{ color: 'var(--accent-purple)' }}
-                  >
-                    Open chat →
-                  </button>
-                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </NotificationContext.Provider>

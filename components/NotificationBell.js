@@ -160,9 +160,31 @@ export default function NotificationBell({ align = 'right' }) {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                        {n.title}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                          {n.title}
+                        </span>
+                        {n.type === 'reply' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-emerald-500/20 text-emerald-400">
+                            Reply
+                          </span>
+                        )}
+                        {n.type === 'mention' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-amber-500/20 text-amber-400">
+                            Mention
+                          </span>
+                        )}
+                        {n.type === 'match' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-cyan-500/20 text-cyan-400">
+                            Match
+                          </span>
+                        )}
+                        {n.type === 'like' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded uppercase bg-rose-500/20 text-rose-400">
+                            Like
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[10px] flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
                         {shortTime(n.timestamp)}
                       </span>
