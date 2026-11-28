@@ -68,7 +68,13 @@ This document tracks all issues diagnosed & fixed, architecture updates, and new
     - Protected by 8-hour HttpOnly JWT cookies (`ct_admin_token`) containing admin identity and role.
     - Backward-compatible initial login: username `admin` + password `admin`.
 
-#### 7. Dynamic Anonymous Personas & Avatar DP Generator
+#### 8. Interactive Mouse-Reactive Neural Chat Network Canvas
+- Created [`components/InteractiveChatNetwork.js`](file:///Users/macos/Desktop/projects/contalk/components/InteractiveChatNetwork.js):
+  - A 60fps HTML5 canvas rendering floating conversation nodes and pulse connection links.
+  - **Dynamic Mouse & Touch Interactivity**: Nodes gravitate toward the cursor, connect with luminous accent beams, pulse in size, and project an ambient light ripple following user movements.
+  - Seamlessly adapts colors and glow intensities to active Light & Dark themes.
+  - Zero heavy external libraries: pure native HTML5 Canvas + `requestAnimationFrame` with automatic resize cleanup.
+- Integrated into the home hero card on [`app/page.js`](file:///Users/macos/Desktop/projects/contalk/app/page.js) with backdrop blurs and centered ConTalk branding.
 - Created [`lib/personaGenerator.js`](file:///Users/macos/Desktop/projects/contalk/lib/personaGenerator.js):
   - Generates rich, mixed anonymous personas combining curated adjectives (`Neon`, `Cosmic`, `Shadow`, `Velvet`, `Lunar`, `Electric`, `Silent`) and nouns (`Fox`, `Panda`, `Otter`, `Owl`, `Cipher`, `Ghost`, `Phantom`, `Blaze`, `Vortex`) with a compact numerical suffix (e.g., `NeonFox-42`, `CosmicPanda-19`, `ShadowCipher-88`).
   - Stored and executed directly in-code with zero external API dependencies or network latency.
