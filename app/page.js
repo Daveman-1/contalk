@@ -182,17 +182,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAvatarModalOpen(true)}
-            className="hidden sm:flex items-center gap-2 text-xs pl-1.5 pr-3 py-1 rounded-full transition-colors"
-            style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }}
-            title="Click to change your avatar"
-          >
-            <UserAvatar avatar={identity.avatar} seed={identity.id} name={identity.name} size={24} />
-            <span className="online-dot"></span>
-            <span>{onlineCount > 0 ? `${onlineCount} online` : 'Live now'} · {identity.name}</span>
-          </button>
+          <div />
 
           <div className="flex items-center gap-2 flex-shrink-0">
             <Link
@@ -250,74 +240,14 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* ─── COMPACT HERO + 3 REALISTIC CARDS ─────────────────────────────── */}
+        {/* ─── CLEAN MINIMAL HERO & COMPOSER ───────────────────────────────── */}
         <section className="flex flex-col items-center px-4 sm:px-8 pt-4 sm:pt-6 pb-6">
-          <div className="flex flex-col items-center w-full max-w-5xl text-center">
-            <div className="mb-3">
-              <ConTalkLogo variant="full" size={148} showTagline={true} />
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight mb-6 max-w-xl" style={{ color: 'var(--text-primary)' }}>
-              Post, chat, or meet strangers.
-            </h1>
-
-            {/* 3 Vibrant Gradient Action Cards with Layered Photo Previews */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 w-full">
-              {/* Card 1: Post */}
-              <Link
-                href="/feed"
-                className="card-grad-indigo relative rounded-2xl p-4 sm:p-5 h-[130px] sm:h-[142px] text-left overflow-hidden transition-all duration-200 hover:-translate-y-1 group"
-              >
-                <p className="text-white font-semibold text-sm sm:text-[15px] leading-snug max-w-[210px] sm:max-w-[150px] md:max-w-[190px] relative z-10 drop-shadow-sm">
-                  Share a live post with everyone
-                </p>
-                <span className="inline-block mt-2 text-[11px] text-white/90 font-medium relative z-10">
-                  Posts Feed →
-                </span>
-                <div className="absolute -bottom-4 right-5 w-24 h-20 rounded-xl bg-white/20 backdrop-blur-sm border border-white/30 rotate-[-14deg] transition-transform duration-300 group-hover:rotate-[-10deg]" />
-                <div className="absolute -bottom-3 -right-2 w-28 h-[84px] sm:w-32 sm:h-[90px] rounded-xl overflow-hidden border-2 border-white/45 shadow-2xl rotate-[-6deg] transition-all duration-300 group-hover:rotate-[-1deg] group-hover:scale-105">
-                  <img src="/images/card-post.jpg" alt="Share a live post" className="w-full h-full object-cover" />
-                </div>
-              </Link>
-
-              {/* Card 2: Group Chat Rooms */}
-              <Link
-                href="/rooms"
-                className="card-grad-sky relative rounded-2xl p-4 sm:p-5 h-[130px] sm:h-[142px] text-left overflow-hidden transition-all duration-200 hover:-translate-y-1 group"
-              >
-                <p className="text-white font-semibold text-sm sm:text-[15px] leading-snug max-w-[210px] sm:max-w-[150px] md:max-w-[190px] relative z-10 drop-shadow-sm">
-                  Jump into live group chat rooms
-                </p>
-                <span className="inline-block mt-2 text-[11px] text-white/90 font-medium relative z-10">
-                  Group Rooms →
-                </span>
-                <div className="absolute -bottom-4 right-5 w-24 h-20 rounded-xl bg-white/25 backdrop-blur-sm border border-white/35 rotate-[12deg] transition-transform duration-300 group-hover:rotate-[8deg]" />
-                <div className="absolute -bottom-3 -right-2 w-28 h-[84px] sm:w-32 sm:h-[90px] rounded-xl overflow-hidden border-2 border-white/50 shadow-2xl rotate-[5deg] transition-all duration-300 group-hover:rotate-[1deg] group-hover:scale-105">
-                  <img src="/images/card-group.jpg" alt="Group chat rooms" className="w-full h-full object-cover" />
-                </div>
-              </Link>
-
-              {/* Card 3: Random People */}
-              <Link
-                href="/random"
-                className="card-grad-prism relative rounded-2xl p-4 sm:p-5 h-[130px] sm:h-[142px] text-left overflow-hidden transition-all duration-200 hover:-translate-y-1 group"
-              >
-                <p className="text-white font-semibold text-sm sm:text-[15px] leading-snug max-w-[210px] sm:max-w-[150px] md:max-w-[190px] relative z-10 drop-shadow-sm">
-                  Match with random people live
-                </p>
-                <span className="inline-block mt-2 text-[11px] text-white/95 font-medium relative z-10 drop-shadow-sm">
-                  Male / Female · Skip →
-                </span>
-                <div className="absolute -bottom-4 right-5 w-24 h-20 rounded-xl bg-black/20 backdrop-blur-sm border border-white/30 rotate-[-12deg] transition-transform duration-300 group-hover:rotate-[-7deg]" />
-                <div className="absolute -bottom-3 -right-2 w-28 h-[84px] sm:w-32 sm:h-[90px] rounded-xl overflow-hidden border-2 border-white/50 shadow-2xl rotate-[-4deg] transition-all duration-300 group-hover:rotate-0 group-hover:scale-105">
-                  <img src="/images/card-random.jpg" alt="Random people chat" className="w-full h-full object-cover" />
-                </div>
-              </Link>
-            </div>
+          <div className="flex flex-col items-center w-full max-w-5xl text-center mb-4">
+            <ConTalkLogo variant="full" size={148} showTagline={true} />
           </div>
 
           {/* ─── UNMISTAKABLE PUBLIC POST COMPOSER ──────────────────────────── */}
-          <div className="w-full max-w-5xl mt-7">
+          <div className="w-full max-w-5xl mt-3">
             {identity.isAnon ? (
               <div
                 className="surface-card rounded-2xl p-5 border text-center space-y-3"
