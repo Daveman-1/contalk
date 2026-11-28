@@ -12,7 +12,7 @@ import { useNotifications } from '@/components/NotificationProvider';
 import { SunIcon, MoonIcon } from '@/components/ThemeIcon';
 import { useTheme } from '@/components/ThemeProvider';
 import { getIdentity } from '@/lib/identity';
-import { Home, Rss, MessageSquare, Hash, Shuffle, Plus, ShieldCheck } from 'lucide-react';
+import { Home, Rss, MessageSquare, Hash, Shuffle, Plus, ShieldCheck, Lock } from 'lucide-react';
 
 export default function HomePage() {
   const { theme, toggleTheme } = useTheme();
@@ -314,135 +314,150 @@ export default function HomePage() {
                 </div>
               </Link>
             </div>
-
-            {/* Direct Messages Quick Link */}
-            <Link
-              href="/browse"
-              className="mt-5 inline-flex items-center gap-2 text-xs px-4 py-2 rounded-full transition-colors hover:border-[var(--brand-primary)]"
-              style={{
-                background: 'var(--bg-elevated)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <span className="online-dot" style={{ width: 6, height: 6 }} />
-              <span>Want a private 1-on-1 chat? Browse everyone online →</span>
-            </Link>
           </div>
 
           {/* ─── UNMISTAKABLE PUBLIC POST COMPOSER ──────────────────────────── */}
           <div className="w-full max-w-5xl mt-7">
-            <form
-              onSubmit={handlePublishPost}
-              className="surface-card rounded-2xl p-4 sm:p-5 border transition-all"
-              style={{ borderColor: 'var(--border-strong)' }}
-            >
-              {/* Clear Public Post Header Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setAvatarModalOpen(true)}
-                    className="flex-shrink-0 transition-transform hover:scale-105"
-                    title="Change your avatar"
-                  >
-                    <UserAvatar
-                      avatar={effectiveAuthor.avatar}
-                      seed={effectiveAuthor.id}
-                      name={effectiveAuthor.name}
-                      size={36}
-                    />
-                  </button>
-                  <div className="flex items-center gap-2 flex-wrap min-w-0">
-                    <span className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                      Create a Public Post
-                    </span>
-                    <span
-                      className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                      style={{
-                        background: 'var(--bg-active)',
-                        color: 'var(--brand-primary)',
-                      }}
-                    >
-                      Visible on Feed · as {effectiveAuthor.name}
-                    </span>
-                  </div>
-                </div>
-
-                <span className="text-[11px]" style={{ color: postText.length > 450 ? '#f59e0b' : 'var(--text-muted)' }}>
-                  {postText.length}/500
-                </span>
-              </div>
-
-              {/* Post Textarea */}
-              <textarea
-                value={postText}
-                onChange={(e) => setPostText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                    handlePublishPost(e);
-                  }
+            {identity.isAnon ? (
+              <div
+                className="surface-card rounded-2xl p-5 border text-center space-y-3"
+                style={{
+                  background: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
                 }}
-                maxLength={500}
-                rows={2}
-                placeholder="Write a public post for everyone on ConTalk... Use #hashtags to tag topics"
-                className="w-full bg-transparent outline-none resize-none text-sm sm:text-[15px] leading-relaxed"
-                style={{ color: 'var(--text-primary)' }}
-              />
-
-              {statusBanner && (
-                <p className="text-xs mt-1 font-medium" style={{ color: 'var(--brand-mint)' }}>
-                  {statusBanner}
-                </p>
-              )}
-
-              {/* Bottom Action Bar — Explicit "Publish Post" button (NOT a chat arrow) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setPostText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}#`)}
-                    className="btn-soft px-2.5 py-1 text-xs flex items-center gap-1"
-                    title="Add #hashtag"
-                  >
-                    <span style={{ color: 'var(--brand-primary)' }}>#</span>
-                    <span>Tag</span>
-                  </button>
-
-                  {!identity.isAnon && (
-                    <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none" style={{ color: 'var(--text-secondary)' }}>
-                      <input
-                        type="checkbox"
-                        checked={postAnonymously}
-                        onChange={(e) => setPostAnonymously(e.target.checked)}
-                        className="accent-indigo-500 rounded"
-                      />
-                      <span>Post anonymously</span>
-                    </label>
-                  )}
-
-                  <Link
-                    href="/browse"
-                    className="hidden sm:inline text-xs hover:underline"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    Looking for private chat? Open Messages →
+              >
+                <div
+                  className="w-10 h-10 rounded-2xl mx-auto flex items-center justify-center"
+                  style={{ background: 'rgba(99, 102, 241, 0.15)', color: 'var(--brand-primary)' }}
+                >
+                  <Lock size={18} />
+                </div>
+                <div className="max-w-md mx-auto">
+                  <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                    Sign in to post takes on the public feed
+                  </h3>
+                  <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    Anyone can read takes, chat in lounges, and enter random matches. Publishing permanent public feed posts requires a free registered account.
+                  </p>
+                </div>
+                <div className="flex justify-center gap-2 pt-1 max-w-xs mx-auto">
+                  <Link href="/signup" className="flex-1">
+                    <button type="button" className="btn-cta w-full py-2 text-xs font-semibold">
+                      Create Account
+                    </button>
+                  </Link>
+                  <Link href="/login" className="flex-1">
+                    <button type="button" className="btn-soft w-full py-2 text-xs font-semibold">
+                      Sign In
+                    </button>
                   </Link>
                 </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting || !postText.trim()}
-                  className="btn-indigo px-5 py-2 text-xs sm:text-sm flex items-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
-                  </svg>
-                  <span>{submitting ? 'Publishing...' : 'Publish Post'}</span>
-                </button>
               </div>
-            </form>
+            ) : (
+              <form
+                onSubmit={handlePublishPost}
+                className="surface-card rounded-2xl p-4 sm:p-5 border transition-all"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                {/* Clear Public Post Header Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setAvatarModalOpen(true)}
+                      className="flex-shrink-0 transition-transform hover:scale-105"
+                      title="Change your avatar"
+                    >
+                      <UserAvatar
+                        avatar={effectiveAuthor.avatar}
+                        seed={effectiveAuthor.id}
+                        name={effectiveAuthor.name}
+                        size={36}
+                      />
+                    </button>
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                      <span className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                        Create a Public Post
+                      </span>
+                      <span
+                        className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{
+                          background: 'var(--bg-active)',
+                          color: 'var(--brand-primary)',
+                        }}
+                      >
+                        Visible on Feed · as {effectiveAuthor.name}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span className="text-[11px]" style={{ color: postText.length > 450 ? '#f59e0b' : 'var(--text-muted)' }}>
+                    {postText.length}/500
+                  </span>
+                </div>
+
+                {/* Post Textarea */}
+                <textarea
+                  value={postText}
+                  onChange={(e) => setPostText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      handlePublishPost(e);
+                    }
+                  }}
+                  maxLength={500}
+                  rows={2}
+                  placeholder="Write a public post for everyone on ConTalk... Use #hashtags to tag topics"
+                  className="w-full bg-transparent outline-none resize-none text-sm sm:text-[15px] leading-relaxed"
+                  style={{ color: 'var(--text-primary)' }}
+                />
+
+                {statusBanner && (
+                  <p className="text-xs mt-1 font-medium" style={{ color: 'var(--brand-mint)' }}>
+                    {statusBanner}
+                  </p>
+                )}
+
+                {/* Bottom Action Bar — Explicit "Publish Post" button (NOT a chat arrow) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setPostText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}#`)}
+                      className="btn-soft px-2.5 py-1 text-xs flex items-center gap-1"
+                      title="Add #hashtag"
+                    >
+                      <span style={{ color: 'var(--brand-primary)' }}>#</span>
+                      <span>Tag</span>
+                    </button>
+
+                    {!identity.isAnon && (
+                      <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none" style={{ color: 'var(--text-secondary)' }}>
+                        <input
+                          type="checkbox"
+                          checked={postAnonymously}
+                          onChange={(e) => setPostAnonymously(e.target.checked)}
+                          className="accent-indigo-500 rounded"
+                        />
+                        <span>Post anonymously</span>
+                      </label>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting || !postText.trim()}
+                    className="btn-indigo px-5 py-2 text-xs sm:text-sm flex items-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                    <span>{submitting ? 'Publishing...' : 'Publish Post'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </section>
 
