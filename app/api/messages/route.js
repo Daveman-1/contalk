@@ -8,6 +8,7 @@ import {
   isBlockedBetween,
   getOnlineState,
   findUserByUsername,
+  getRoomThreadMeta,
 } from '@/lib/db';
 import {
   getSessionFromRequest,
@@ -53,10 +54,20 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Forbidden room access' }, { status: 403, headers: NO_STORE });
     }
 
-    const [messages, typingUsers] = await Promise.all([
+    const isChatroom = String(roomId).startsWith('chatroom:');
+    const [rawMessages, typingUsers, threadMeta] = await Promise.all([
       getMessagesByRoom(roomId, 150),
       getTypingUsers(roomId, session.active.id),
+      isChatroom ? getRoomThreadMeta(roomId) : Promise.resolve({}),
     ]);
+    const messages = isChatroom
+      ? rawMessages.map((m) => {
+          const meta = threadMeta[m.id];
+          return meta
+            ? { ...m, threadCount: meta.count || 0, threadAvatars: meta.recentAvatars || [] }
+            : m;
+        })
+      : rawMessages;
     return NextResponse.json({ messages, typingUsers }, { headers: NO_STORE });
   } catch (err) {
     console.error('[api/messages GET]', err);

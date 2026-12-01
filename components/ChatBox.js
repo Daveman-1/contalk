@@ -5,6 +5,8 @@ import StickerPicker from '@/components/StickerPicker';
 import GifPicker from '@/components/GifPicker';
 import StickerGraphic from '@/components/StickerGraphic';
 import UserAvatar from '@/components/UserAvatar';
+import AiMessageCard, { parseAiMessage } from '@/components/AiMessageCard';
+import PostDiscussionDrawer from '@/components/PostDiscussionDrawer';
 import { parseStickerMessage, parseGifMessage } from '@/lib/stickers';
 
 export default function ChatBox({
@@ -19,28 +21,95 @@ export default function ChatBox({
   disabled = false,
   blockedIds = null,
   errorBanner = '',
+  roomId = null,
 }) {
   const [input, setInput] = useState('');
   const [openDrawer, setOpenDrawer] = useState(null); // null | 'stickers' | 'gifs'
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
+  const [activeDiscussion, setActiveDiscussion] = useState(null); // { msg, parsed }
+  const [localThreadMeta, setLocalThreadMeta] = useState({});
+  const scrollContainerRef = useRef(null);
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
   const pickerWrapperRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const isTypingRef = useRef(false);
+  const isNearBottomRef = useRef(true);
+  const prevFirstIdRef = useRef(null);
+  const prevLastIdRef = useRef(null);
+  const prevCountRef = useRef(0);
 
   const scrollToBottom = (instant = false) => {
     bottomRef.current?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth' });
+    isNearBottomRef.current = true;
+    setShowJumpToLatest(false);
+    setHasUnreadBelow(false);
   };
 
-  useEffect(() => {
-    scrollToBottom(false);
-  }, [messages, isPartnerTyping]);
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    setShowJumpToLatest(!nearBottom && distanceFromBottom > 220);
+    if (nearBottom) setHasUnreadBelow(false);
+  };
 
-  // Keep chat scrolled to latest message when mobile keyboard resizes viewport
+  // Smart auto-scroll: never yank the user down while reading older messages/stories
+  useEffect(() => {
+    const count = messages.length;
+    if (count === 0) {
+      prevFirstIdRef.current = null;
+      prevLastIdRef.current = null;
+      prevCountRef.current = 0;
+      isNearBottomRef.current = true;
+      setShowJumpToLatest(false);
+      setHasUnreadBelow(false);
+      return;
+    }
+
+    const firstId = messages[0]?.id || null;
+    const lastMsg = messages[count - 1];
+    const lastId = lastMsg?.id || null;
+
+    const isInitialOrRoomSwitch =
+      prevCountRef.current === 0 || (prevFirstIdRef.current && firstId && prevFirstIdRef.current !== firstId);
+    const hasNewLastMessage = lastId !== prevLastIdRef.current || count > prevCountRef.current;
+
+    prevFirstIdRef.current = firstId;
+    prevLastIdRef.current = lastId;
+    prevCountRef.current = count;
+
+    if (isInitialOrRoomSwitch) {
+      scrollToBottom(true);
+      return;
+    }
+
+    if (hasNewLastMessage) {
+      if (lastMsg?.senderId === myId || isNearBottomRef.current) {
+        scrollToBottom(false);
+      } else {
+        setHasUnreadBelow(true);
+        setShowJumpToLatest(true);
+      }
+    }
+  }, [messages, myId]);
+
+  useEffect(() => {
+    if (isPartnerTyping && isNearBottomRef.current) {
+      scrollToBottom(false);
+    }
+  }, [isPartnerTyping]);
+
+  // Keep chat scrolled to latest message when mobile keyboard resizes viewport (only if near bottom)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return;
     const onResize = () => {
-      setTimeout(() => scrollToBottom(true), 60);
+      if (isNearBottomRef.current) {
+        setTimeout(() => scrollToBottom(true), 60);
+      }
     };
     window.visualViewport.addEventListener('resize', onResize);
     return () => window.visualViewport.removeEventListener('resize', onResize);
@@ -133,9 +202,13 @@ export default function ChatBox({
   });
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative">
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-5">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-5"
+      >
         <div className="flex justify-center">
           <span
             className="text-[11px] font-medium px-3 py-1 rounded-full"
@@ -212,6 +285,54 @@ export default function ChatBox({
                       );
                     }
 
+                    const aiParsed = parseAiMessage(msg.content);
+                    if (aiParsed) {
+                      const overrideMeta = localThreadMeta[msg.id];
+                      const threadCount = overrideMeta?.count ?? msg.threadCount ?? 0;
+                      const threadAvatars = overrideMeta?.recentAvatars ?? msg.threadAvatars ?? [];
+                      const canDiscuss = Boolean(roomId && String(roomId).startsWith('chatroom:'));
+
+                      const handleShareToDiscussion = async (choiceText) => {
+                        if (!canDiscuss || !msg.id) {
+                          if (!disabled) onSend?.(choiceText);
+                          return;
+                        }
+                        try {
+                          const res = await fetch('/api/messages/thread', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              roomId,
+                              messageId: msg.id,
+                              content: choiceText,
+                            }),
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            if (data.meta) {
+                              setLocalThreadMeta((prev) => ({ ...prev, [msg.id]: data.meta }));
+                            }
+                          }
+                        } catch {}
+                        setActiveDiscussion({ msg, parsed: aiParsed });
+                      };
+
+                      return (
+                        <AiMessageCard
+                          key={msg.id || mi}
+                          parsed={aiParsed}
+                          threadCount={threadCount}
+                          threadAvatars={threadAvatars}
+                          onOpenDiscussion={
+                            canDiscuss
+                              ? () => setActiveDiscussion({ msg, parsed: aiParsed })
+                              : null
+                          }
+                          onShareChoice={!disabled ? handleShareToDiscussion : null}
+                        />
+                      );
+                    }
+
                     return (
                       <div
                         key={msg.id || mi}
@@ -263,6 +384,18 @@ export default function ChatBox({
           paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))',
         }}
       >
+        {showJumpToLatest && (
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 z-30">
+            <button
+              type="button"
+              onClick={() => scrollToBottom(false)}
+              className="btn-indigo px-3.5 py-1.5 text-xs shadow-lg rounded-full flex items-center gap-1.5 animate-fadeIn"
+            >
+              <span>↓</span>
+              <span>{hasUnreadBelow ? 'New messages' : 'Jump to latest'}</span>
+            </button>
+          </div>
+        )}
         {errorBanner && (
           <div className="mb-2 px-3 py-1.5 rounded-xl text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20">
             {errorBanner}
@@ -358,6 +491,20 @@ export default function ChatBox({
           </button>
         </div>
       </div>
+
+      {/* Telegram-Style Per-Post Discussion Drawer */}
+      <PostDiscussionDrawer
+        isOpen={Boolean(activeDiscussion)}
+        onClose={() => setActiveDiscussion(null)}
+        roomId={roomId}
+        parentMessage={activeDiscussion?.msg}
+        parsed={activeDiscussion?.parsed}
+        myId={myId}
+        blockedIds={blockedIds}
+        onCommentCountChange={(msgId, meta) => {
+          setLocalThreadMeta((prev) => ({ ...prev, [msgId]: meta }));
+        }}
+      />
     </div>
   );
 }

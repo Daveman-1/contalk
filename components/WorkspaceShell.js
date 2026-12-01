@@ -24,12 +24,15 @@ import {
   History,
   KeyRound,
   ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 import { getIdentity, rerollAnonPersona } from '@/lib/identity';
 import { Dices } from 'lucide-react';
 
 const PINNED_ROOMS = [
   { id: 'room_general', label: 'General Lobby', icon: 'message' },
+  { id: 'room_perspective_stories', label: 'Perspective Stories', icon: 'book' },
+  { id: 'room_red_pill_blue_pill', label: 'Red Pill or Blue Pill', icon: 'zap' },
   { id: 'room_tech', label: 'Tech & Coding', icon: 'code' },
   { id: 'room_gaming', label: 'Gaming', icon: 'gamepad' },
   { id: 'room_confessions', label: 'Confessions', icon: 'shield' },
@@ -45,6 +48,7 @@ const MAIN_MENU = [
 ];
 
 const ADMIN_MENU = [
+  { href: '/admin#ai-channels', label: 'AI Channels', icon: 'ai' },
   { href: '/admin#reports', label: 'Reports Queue', icon: 'flag' },
   { href: '/admin#bans', label: 'Banned Users', icon: 'ban' },
   { href: '/admin#feed', label: 'Feed Takes', icon: 'feed' },
@@ -106,6 +110,8 @@ function MenuIcon({ type }) {
       return <History size={17} />;
     case 'key':
       return <KeyRound size={17} />;
+    case 'ai':
+      return <Sparkles size={17} />;
     default:
       return null;
   }

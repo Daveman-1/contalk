@@ -548,6 +548,8 @@ export default function FeedTimeline({
               const replyCount = post.replies?.length || 0;
               const isExpanded = Boolean(expandedPostIds[post.id]);
               const isMine = myIds.has(post.author_id);
+              const isAiBot = String(post.author_id || '').startsWith('ai_bot_');
+              const aiRoomId = isAiBot ? String(post.author_id).slice('ai_bot_'.length) : null;
 
               return (
                 <article key={post.id} className="surface-card rounded-2xl p-5 animate-fadeIn">
@@ -567,11 +569,19 @@ export default function FeedTimeline({
                           <span
                             className="text-[10px] px-1.5 py-0.5 rounded font-medium"
                             style={{
-                              background: post.is_anon ? 'var(--bg-elevated)' : 'var(--bg-active)',
-                              color: post.is_anon ? 'var(--text-muted)' : 'var(--accent-purple)',
+                              background: isAiBot
+                                ? 'rgba(46, 230, 197, 0.14)'
+                                : post.is_anon
+                                  ? 'var(--bg-elevated)'
+                                  : 'var(--bg-active)',
+                              color: isAiBot
+                                ? 'var(--brand-mint)'
+                                : post.is_anon
+                                  ? 'var(--text-muted)'
+                                  : 'var(--accent-purple)',
                             }}
                           >
-                            {post.is_anon ? 'Anonymous' : 'Account'}
+                            {isAiBot ? 'AI Channel' : post.is_anon ? 'Anonymous' : 'Account'}
                           </span>
                           <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                             · {formatRelativeTime(post.created_at)}
@@ -581,7 +591,14 @@ export default function FeedTimeline({
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {!isMine && (
+                      {isAiBot && aiRoomId ? (
+                        <Link
+                          href={`/rooms?room=${encodeURIComponent(aiRoomId)}`}
+                          className="btn-indigo text-xs px-3 py-1"
+                        >
+                          Open Channel →
+                        </Link>
+                      ) : !isMine ? (
                         <>
                           <Link
                             href={`/browse?chatWith=${encodeURIComponent(post.author_id)}`}
@@ -616,7 +633,7 @@ export default function FeedTimeline({
                             <Ban size={13} />
                           </button>
                         </>
-                      )}
+                      ) : null}
                       {isMine && (
                         <button
                           onClick={() => handleDeletePost(post)}

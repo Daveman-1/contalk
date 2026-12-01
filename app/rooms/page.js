@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import ChatBox from '@/components/ChatBox';
 import UserAvatar from '@/components/UserAvatar';
@@ -14,7 +15,37 @@ import VerificationModal, { isSafetyVerified } from '@/components/VerificationMo
 
 const ROOM_ICONS = ROOM_ICON_KEYS;
 
+function RoomQuerySync({ rooms, onQueryRoom, hasInitializedRef }) {
+  const searchParams = useSearchParams();
+  const requested = searchParams.get('room');
+  const lastRequestedRef = useRef(null);
+
+  useEffect(() => {
+    if (rooms.length === 0) return;
+
+    if (requested) {
+      const found = rooms.find((r) => r.id === requested || r.slug === requested);
+      if (found && lastRequestedRef.current !== found.id) {
+        lastRequestedRef.current = found.id;
+        hasInitializedRef.current = true;
+        onQueryRoom(found);
+      }
+      return;
+    }
+
+    lastRequestedRef.current = null;
+    if (!hasInitializedRef.current && typeof window !== 'undefined' && window.innerWidth >= 768) {
+      hasInitializedRef.current = true;
+      onQueryRoom(rooms[0]);
+    }
+  }, [rooms, requested, onQueryRoom, hasInitializedRef]);
+
+  return null;
+}
+
 export default function RoomsPage() {
+  const router = useRouter();
+  const hasInitializedRef = useRef(false);
   const { roomPresence, setActiveRoomId: reportActiveRoom, blockedUserIds, blockUser } = useNotifications();
   const [rooms, setRooms] = useState([]);
   const [loadingRooms, setLoadingRooms] = useState(true);
@@ -113,27 +144,48 @@ export default function RoomsPage() {
     return () => clearInterval(timer);
   }, [activeRoomId, pollRoomMessages, reportActiveRoom]);
 
-  const handleSelectRoom = useCallback((room) => {
+  // Gently trigger scheduled/initial AI post when entering an AI channel
+  useEffect(() => {
+    const active = rooms.find((r) => r.id === activeRoomId);
+    if (!active?.isAiChannel) return;
+    let cancelled = false;
+    fetch('/api/ai/tick', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId: active.id }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.generated) {
+          pollRoomMessages(active.id, false);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeRoomId, rooms, pollRoomMessages]);
+
+  const handleQueryRoom = useCallback((room) => {
     setActiveRoomId(room.id);
     setShowMembers(false);
   }, []);
 
-  // Auto-select from ?room=... or default first room on desktop
-  useEffect(() => {
-    if (rooms.length === 0 || typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const requested = params.get('room');
-    if (requested) {
-      const found = rooms.find((r) => r.id === requested || r.slug === requested);
-      if (found && activeRoomId !== found.id) {
-        handleSelectRoom(found);
-        return;
-      }
-    }
-    if (!activeRoomId && window.innerWidth >= 768) {
-      handleSelectRoom(rooms[0]);
-    }
-  }, [rooms, activeRoomId, handleSelectRoom]);
+  const handleSelectRoom = useCallback(
+    (room) => {
+      hasInitializedRef.current = true;
+      setActiveRoomId(room.id);
+      setShowMembers(false);
+      router.replace(`/rooms?room=${encodeURIComponent(room.id)}`, { scroll: false });
+    },
+    [router]
+  );
+
+  const handleBackToRooms = useCallback(() => {
+    hasInitializedRef.current = true;
+    setActiveRoomId(null);
+    router.replace('/rooms', { scroll: false });
+  }, [router]);
 
   // Sends a room message once the user has passed the safety gate.
   const sendRoomMessage = async (content) => {
@@ -287,6 +339,13 @@ export default function RoomsPage() {
       searchPlaceholder="Search rooms..."
       showMobileBottomNav={!activeRoom}
     >
+      <Suspense fallback={null}>
+        <RoomQuerySync
+          rooms={rooms}
+          onQueryRoom={handleQueryRoom}
+          hasInitializedRef={hasInitializedRef}
+        />
+      </Suspense>
       <div className="h-full flex overflow-hidden">
         {/* Column 2: Rooms List */}
         <div
@@ -362,10 +421,18 @@ export default function RoomsPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div
-                        className="text-[13px] truncate"
+                        className="text-[13px] truncate flex items-center gap-1.5"
                         style={{ color: 'var(--text-primary)', fontWeight: isSelected ? 600 : 500 }}
                       >
-                        #{room.slug}
+                        <span className="truncate">#{room.slug}</span>
+                        {room.isAiChannel && (
+                          <span
+                            className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded flex-shrink-0"
+                            style={{ background: 'var(--bg-active)', color: 'var(--brand-primary)' }}
+                          >
+                            AI
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
                         {room.name}
@@ -398,7 +465,7 @@ export default function RoomsPage() {
               >
                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                   <button
-                    onClick={() => setActiveRoomId(null)}
+                    onClick={handleBackToRooms}
                     className="md:hidden btn-soft p-2 flex-shrink-0"
                     aria-label="Back to rooms"
                   >
@@ -503,6 +570,7 @@ export default function RoomsPage() {
                     isPartnerTyping={typingUsers.length > 0}
                     partnerName={typingLabel}
                     myId={myId}
+                    roomId={`chatroom:${activeRoom.id}`}
                     blockedIds={blockedUserIds}
                     errorBanner={sendError}
                     placeholder={`Message #${activeRoom.slug}`}

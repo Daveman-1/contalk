@@ -5,6 +5,7 @@ import Link from 'next/link';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import RoomIcon from '@/components/RoomIcon';
 import UserAvatar from '@/components/UserAvatar';
+import AdminAiChannelsPanel from '@/components/AdminAiChannelsPanel';
 import {
   Flag,
   ShieldBan,
@@ -393,6 +394,9 @@ export default function AdminPage() {
                 <Check size={14} className="flex-shrink-0" /> {success}
               </div>
             )}
+
+            {/* AI Channels & Prompt Regulation */}
+            <AdminAiChannelsPanel onChannelsChanged={() => setRefreshKey((k) => k + 1)} />
 
             {/* 1. Reports Queue */}
             <div id="reports" className="mb-6 scroll-mt-6">
