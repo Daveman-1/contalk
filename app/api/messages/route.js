@@ -9,6 +9,7 @@ import {
   getOnlineState,
   findUserByUsername,
   getRoomThreadMeta,
+  getAiChannelByRoomId,
 } from '@/lib/db';
 import {
   getSessionFromRequest,
@@ -106,6 +107,18 @@ export async function POST(request) {
     const allowed = await verifyRoomAccess(roomId, session);
     if (!allowed) {
       return NextResponse.json({ error: 'Forbidden room access' }, { status: 403 });
+    }
+
+    // Broadcast-only AI channels: users discuss inside each post's Discuss thread instead
+    if (String(roomId).startsWith('chatroom:')) {
+      const bareRoomId = String(roomId).slice('chatroom:'.length);
+      const aiChannel = await getAiChannelByRoomId(bareRoomId);
+      if (aiChannel) {
+        return NextResponse.json(
+          { error: 'This is a broadcast channel. Tap "Discuss" on any post to leave a comment.' },
+          { status: 403 }
+        );
+      }
     }
 
     const safety = checkContentSafety(content, { maxLength: 1000 });

@@ -56,6 +56,7 @@ export default function RoomsPage() {
   const [typingUsers, setTypingUsers] = useState([]);
   const [search, setSearch] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [myId, setMyId] = useState('');
@@ -144,27 +145,38 @@ export default function RoomsPage() {
     return () => clearInterval(timer);
   }, [activeRoomId, pollRoomMessages, reportActiveRoom]);
 
+  const activeRoomIsAi = useMemo(
+    () => Boolean(rooms.find((r) => r.id === activeRoomId)?.isAiChannel),
+    [rooms, activeRoomId]
+  );
+
   // Gently trigger scheduled/initial AI post when entering an AI channel
   useEffect(() => {
-    const active = rooms.find((r) => r.id === activeRoomId);
-    if (!active?.isAiChannel) return;
+    if (!activeRoomId || !activeRoomIsAi) {
+      setAiGenerating(false);
+      return;
+    }
     let cancelled = false;
+    setAiGenerating(true);
     fetch('/api/ai/tick', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roomId: active.id }),
+      body: JSON.stringify({ roomId: activeRoomId }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data?.generated) {
-          pollRoomMessages(active.id, false);
+          pollRoomMessages(activeRoomId, false);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setAiGenerating(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [activeRoomId, rooms, pollRoomMessages]);
+  }, [activeRoomId, activeRoomIsAi, pollRoomMessages]);
 
   const handleQueryRoom = useCallback((room) => {
     setActiveRoomId(room.id);
@@ -571,6 +583,8 @@ export default function RoomsPage() {
                     partnerName={typingLabel}
                     myId={myId}
                     roomId={`chatroom:${activeRoom.id}`}
+                    readOnlyChannel={Boolean(activeRoom.isAiChannel)}
+                    aiGenerating={aiGenerating}
                     blockedIds={blockedUserIds}
                     errorBanner={sendError}
                     placeholder={`Message #${activeRoom.slug}`}

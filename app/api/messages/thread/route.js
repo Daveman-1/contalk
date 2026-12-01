@@ -45,8 +45,8 @@ export async function POST(request) {
       );
     }
 
-    const rlKey = getRateLimitKey(request, session.active.id, 'thread_comment');
-    const rl = await rateLimit(rlKey, { limit: 25, windowSeconds: 60 });
+    const rlKey = `thread:${getRateLimitKey(request, session.active.id)}`;
+    const rl = await rateLimit(rlKey, { max: 25, windowMs: 60000 });
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'You are commenting too fast. Please wait a moment.' },

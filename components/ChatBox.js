@@ -22,6 +22,8 @@ export default function ChatBox({
   blockedIds = null,
   errorBanner = '',
   roomId = null,
+  readOnlyChannel = false,
+  aiGenerating = false,
 }) {
   const [input, setInput] = useState('');
   const [openDrawer, setOpenDrawer] = useState(null); // null | 'stickers' | 'gifs'
@@ -219,11 +221,27 @@ export default function ChatBox({
         </div>
 
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-sm text-center" style={{ color: 'var(--text-muted)' }}>
-            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="mb-3 opacity-40">
-              <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-            </svg>
-            <p>No messages yet. Say hello, drop a sticker, or send a GIF!</p>
+          <div className="flex flex-col items-center justify-center py-16 text-sm text-center px-4" style={{ color: 'var(--text-muted)' }}>
+            {aiGenerating ? (
+              <>
+                <div className="spinner mb-3" />
+                <p>Crafting a fresh post for this channel...</p>
+              </>
+            ) : readOnlyChannel ? (
+              <>
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="mb-3 opacity-40">
+                  <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                </svg>
+                <p>No posts in this channel yet. New AI posts appear here automatically—tap Discuss on any post to comment!</p>
+              </>
+            ) : (
+              <>
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="mb-3 opacity-40">
+                  <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                </svg>
+                <p>No messages yet. Say hello, drop a sticker, or send a GIF!</p>
+              </>
+            )}
           </div>
         )}
 
@@ -376,7 +394,7 @@ export default function ChatBox({
         <div ref={bottomRef} />
       </div>
 
-      {/* Bottom Input Bar with Stickers & GIPHY GIFs */}
+      {/* Bottom Bar: Telegram-style broadcast notice on AI channels, or standard Chat composer */}
       <div
         className="p-2.5 sm:p-4 border-t relative"
         style={{
@@ -396,6 +414,23 @@ export default function ChatBox({
             </button>
           </div>
         )}
+        {readOnlyChannel ? (
+          <div
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border text-xs text-center"
+            style={{
+              background: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span className="font-semibold" style={{ color: 'var(--brand-primary)' }}>
+              Broadcast Channel
+            </span>
+            <span>·</span>
+            <span>Tap <strong>Discuss</strong> on any post above to comment &amp; debate.</span>
+          </div>
+        ) : (
+        <>
         {errorBanner && (
           <div className="mb-2 px-3 py-1.5 rounded-xl text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20">
             {errorBanner}
@@ -490,6 +525,8 @@ export default function ChatBox({
             Send
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Telegram-Style Per-Post Discussion Drawer */}
