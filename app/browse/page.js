@@ -29,6 +29,7 @@ export default function BrowsePage() {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [myId, setMyId] = useState('');
+  const [myIdentity, setMyIdentity] = useState({ id: '', name: 'Anon', isAnon: true });
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export default function BrowsePage() {
     const syncIdentity = () => {
       const identity = getIdentity();
       setMyId(identity.id);
+      setMyIdentity(identity);
     };
     syncIdentity();
 
@@ -313,7 +315,7 @@ export default function BrowsePage() {
               </div>
 
               {/* Guest Retention Nudge Banner */}
-              {getIdentity().isAnon && (
+              {myIdentity.isAnon && (
                 <div
                   className="mx-3 my-2 sm:mx-0 sm:mb-3 p-2.5 rounded-xl border flex items-center justify-between gap-3 text-xs flex-shrink-0 animate-fadeIn"
                   style={{
@@ -325,7 +327,7 @@ export default function BrowsePage() {
                   <div className="flex items-center gap-2 min-w-0">
                     <AlertCircle size={15} className="text-indigo-400 flex-shrink-0" />
                     <span className="truncate text-[11px] sm:text-xs">
-                      You are chatting as <strong>{getIdentity().name}</strong>. Chats are lost when you close this window.
+                      You are chatting as <strong>{myIdentity.name}</strong>. Chats are lost when you close this window.
                     </span>
                   </div>
                   <Link href="/signup" className="flex-shrink-0">

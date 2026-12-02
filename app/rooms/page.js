@@ -60,6 +60,7 @@ export default function RoomsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [myId, setMyId] = useState('');
+  const [isAnon, setIsAnon] = useState(true);
 
   // Safety gate state: before a user's first room message, prompt the
   // VerificationModal (Gap 3). `pendingMessage` holds the message to retry.
@@ -84,7 +85,11 @@ export default function RoomsPage() {
   }, []);
 
   useEffect(() => {
-    const syncIdentity = () => setMyId(getIdentity().id);
+    const syncIdentity = () => {
+      const id = getIdentity();
+      setMyId(id.id);
+      setIsAnon(id.isAnon);
+    };
     syncIdentity();
     fetchRooms();
 
@@ -627,7 +632,7 @@ export default function RoomsPage() {
               </button>
             </div>
 
-            {getIdentity().isAnon ? (
+            {isAnon ? (
               <div
                 className="rounded-xl p-5 border text-center space-y-3"
                 style={{

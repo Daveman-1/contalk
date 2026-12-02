@@ -90,15 +90,16 @@ export default function GoogleRecaptcha({
     return () => clearTimeout(timeout);
   }, [retryCount]);
 
-  // 2. Render the reCAPTCHA widget into containerRef
+  // 2. Render the reCAPTCHA widget into an isolated, React-empty containerRef
   useEffect(() => {
-    if (!scriptLoaded || !containerRef.current || !window.grecaptcha) return;
+    const container = containerRef.current;
+    if (!scriptLoaded || !container || !window.grecaptcha) return;
 
     try {
-      // Clear previous widget if any
-      containerRef.current.innerHTML = '';
+      // Safe because containerRef has zero React-managed children
+      container.innerHTML = '';
 
-      const widgetId = window.grecaptcha.render(containerRef.current, {
+      const widgetId = window.grecaptcha.render(container, {
         sitekey: siteKey,
         theme: theme === 'dark' ? 'dark' : 'light',
         callback: (token) => {
@@ -120,19 +121,21 @@ export default function GoogleRecaptcha({
 
     return () => {
       widgetIdRef.current = null;
+      if (container) {
+        container.innerHTML = '';
+      }
     };
   }, [scriptLoaded, siteKey, theme]);
 
   return (
     <div className={`flex flex-col items-center justify-center my-1 select-none max-w-full overflow-hidden ${className}`}>
       <div className="w-full flex items-center justify-center overflow-x-auto py-0.5">
-        <div
-          ref={containerRef}
-          className="min-h-[78px] min-w-[304px] flex items-center justify-center rounded-lg origin-center scale-[0.92] sm:scale-100 transition-transform"
-        >
+        <div className="relative min-h-[78px] min-w-[304px] flex items-center justify-center rounded-lg origin-center scale-[0.92] sm:scale-100 transition-transform">
+          {/* Isolated empty container owned strictly by grecaptcha.render() */}
+          <div ref={containerRef} className="min-h-[78px] min-w-[304px] flex items-center justify-center" />
           {!scriptLoaded && !renderError && (
             <div
-              className="w-[304px] h-[78px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex items-center justify-center text-xs"
+              className="absolute inset-0 w-[304px] h-[78px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex items-center justify-center text-xs"
               style={{ color: 'var(--text-muted)' }}
             >
               Loading reCAPTCHA...
