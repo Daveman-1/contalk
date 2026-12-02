@@ -1,0 +1,20 @@
+name: Hourly AI Channels Publisher
+
+on:
+  schedule:
+    # Runs every hour at minute 5 (UTC) so enabled AI channels post on schedule even with 0 visitors online
+    - cron: '5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-ai-channels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger ConTalk AI channels cron endpoint
+        run: |
+          if [ -n "${{ secrets.CRON_SECRET }}" ]; then
+            curl -fsSL -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "https://contalk.vercel.app/api/ai/cron"
+          else
+            curl -fsSL "https://contalk.vercel.app/api/ai/cron"
+          fi
+          echo ""

@@ -428,12 +428,24 @@ export function NotificationProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    const pingAiChannels = () => {
+      fetch('/api/ai/cron?source=client', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.generatedCount > 0) {
+            window.dispatchEvent(new Event('posts_changed'));
+          }
+        })
+        .catch(() => {});
+    };
+
     (async () => {
       await bootstrapSession();
       if (!active) return;
       sendHeartbeat();
       pollInbox();
       refreshBlocked();
+      pingAiChannels();
     })();
 
     const presenceTimer = setInterval(() => {
@@ -443,6 +455,10 @@ export function NotificationProvider({ children }) {
     const inboxTimer = setInterval(() => {
       if (!document.hidden) pollInbox();
     }, 3000);
+
+    const aiCronTimer = setInterval(() => {
+      if (!document.hidden) pingAiChannels();
+    }, 10 * 60 * 1000);
 
     const onVisibility = () => {
       if (!document.hidden) {
@@ -474,6 +490,7 @@ export function NotificationProvider({ children }) {
       active = false;
       clearInterval(presenceTimer);
       clearInterval(inboxTimer);
+      clearInterval(aiCronTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('auth_change', onAuthChange);
       window.removeEventListener('pagehide', onPageExit);
