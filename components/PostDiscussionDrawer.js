@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowLeft, MessageCircle, Send, X } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 import AiMessageCard from '@/components/AiMessageCard';
+import { requireSafetyGate } from '@/components/GlobalSafetyGate';
 import { getIdentity } from '@/lib/identity';
 
 function formatCommentTime(iso) {
@@ -21,6 +22,8 @@ export default function PostDiscussionDrawer({
   parsed,
   myId,
   blockedIds = null,
+  pillVotes = null,
+  onVoted = null,
   onCommentCountChange,
 }) {
   const [comments, setComments] = useState([]);
@@ -85,12 +88,10 @@ export default function PostDiscussionDrawer({
 
   if (!isOpen || !parentMessage || !parsed) return null;
 
-  const postComment = async (textToSend) => {
-    const trimmed = String(textToSend || '').trim();
-    if (!trimmed || !roomId || !parentId || sending) return;
-
+  const executePostComment = async (trimmed, clearDraft = false) => {
     const identity = getIdentity();
     const optimisticId = `local_${Date.now()}_${Math.random()}`;
+    if (clearDraft) setDraft('');
     setSending(true);
     setError('');
 
@@ -139,12 +140,17 @@ export default function PostDiscussionDrawer({
     }
   };
 
-  const handleSubmit = async (e) => {
+  const postComment = (textToSend, clearDraft = false) => {
+    const trimmed = String(textToSend || '').trim();
+    if (!trimmed || !roomId || !parentId || sending) return false;
+    return requireSafetyGate(() => executePostComment(trimmed, clearDraft));
+  };
+
+  const handleSubmit = (e) => {
     e?.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    setDraft('');
-    await postComment(text);
+    postComment(text, true);
   };
 
   const visibleComments =
@@ -210,6 +216,10 @@ export default function PostDiscussionDrawer({
           <div>
             <AiMessageCard
               parsed={parsed}
+              messageId={parentId}
+              roomId={roomId}
+              pillVotes={pillVotes}
+              onVoted={onVoted}
               inDiscussion={true}
               onShareChoice={(choiceText) => postComment(choiceText)}
             />

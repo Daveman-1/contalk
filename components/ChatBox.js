@@ -7,6 +7,7 @@ import StickerGraphic from '@/components/StickerGraphic';
 import UserAvatar from '@/components/UserAvatar';
 import AiMessageCard, { parseAiMessage } from '@/components/AiMessageCard';
 import PostDiscussionDrawer from '@/components/PostDiscussionDrawer';
+import { requireSafetyGate } from '@/components/GlobalSafetyGate';
 import { parseStickerMessage, parseGifMessage } from '@/lib/stickers';
 
 export default function ChatBox({
@@ -31,6 +32,7 @@ export default function ChatBox({
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const [activeDiscussion, setActiveDiscussion] = useState(null); // { msg, parsed }
   const [localThreadMeta, setLocalThreadMeta] = useState({});
+  const [localPillVotes, setLocalPillVotes] = useState({});
   const scrollContainerRef = useRef(null);
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
@@ -310,35 +312,53 @@ export default function ChatBox({
                       const threadAvatars = overrideMeta?.recentAvatars ?? msg.threadAvatars ?? [];
                       const canDiscuss = Boolean(roomId && String(roomId).startsWith('chatroom:'));
 
-                      const handleShareToDiscussion = async (choiceText) => {
-                        if (!canDiscuss || !msg.id) {
-                          if (!disabled) onSend?.(choiceText);
-                          return;
-                        }
-                        try {
-                          const res = await fetch('/api/messages/thread', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              roomId,
-                              messageId: msg.id,
-                              content: choiceText,
-                            }),
-                          });
-                          if (res.ok) {
-                            const data = await res.json();
-                            if (data.meta) {
-                              setLocalThreadMeta((prev) => ({ ...prev, [msg.id]: data.meta }));
-                            }
+                      const handleShareToDiscussion = (choiceText) => {
+                        return requireSafetyGate(async () => {
+                          if (!canDiscuss || !msg.id) {
+                            if (!disabled) onSend?.(choiceText);
+                            return;
                           }
-                        } catch {}
-                        setActiveDiscussion({ msg, parsed: aiParsed });
+                          try {
+                            const res = await fetch('/api/messages/thread', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                roomId,
+                                messageId: msg.id,
+                                content: choiceText,
+                              }),
+                            });
+                            if (res.ok) {
+                              const data = await res.json();
+                              if (data.meta) {
+                                setLocalThreadMeta((prev) => ({ ...prev, [msg.id]: data.meta }));
+                              }
+                            }
+                          } catch {}
+                          setActiveDiscussion({ msg, parsed: aiParsed });
+                        });
                       };
+
+                      const localVoteEntry = localPillVotes[msg.id];
+                      const pillVotes =
+                        localVoteEntry && Date.now() - localVoteEntry.at < 4500
+                          ? localVoteEntry.votes
+                          : msg.pillVotes || localVoteEntry?.votes || { red: 0, blue: 0 };
 
                       return (
                         <AiMessageCard
                           key={msg.id || mi}
                           parsed={aiParsed}
+                          messageId={msg.id}
+                          roomId={roomId}
+                          pillVotes={pillVotes}
+                          onVoted={(msgId, votes) => {
+                            if (!msgId || !votes) return;
+                            setLocalPillVotes((prev) => ({
+                              ...prev,
+                              [msgId]: { votes, at: Date.now() },
+                            }));
+                          }}
                           threadCount={threadCount}
                           threadAvatars={threadAvatars}
                           onOpenDiscussion={
@@ -538,6 +558,23 @@ export default function ChatBox({
         parsed={activeDiscussion?.parsed}
         myId={myId}
         blockedIds={blockedIds}
+        pillVotes={
+          activeDiscussion?.msg?.id
+            ? (() => {
+                const entry = localPillVotes[activeDiscussion.msg.id];
+                const freshMsg = messages.find((m) => m.id === activeDiscussion.msg.id);
+                if (entry && Date.now() - entry.at < 4500) return entry.votes;
+                return freshMsg?.pillVotes || entry?.votes || activeDiscussion.msg.pillVotes || { red: 0, blue: 0 };
+              })()
+            : { red: 0, blue: 0 }
+        }
+        onVoted={(msgId, votes) => {
+          if (!msgId || !votes) return;
+          setLocalPillVotes((prev) => ({
+            ...prev,
+            [msgId]: { votes, at: Date.now() },
+          }));
+        }}
         onCommentCountChange={(msgId, meta) => {
           setLocalThreadMeta((prev) => ({ ...prev, [msgId]: meta }));
         }}

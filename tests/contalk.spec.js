@@ -163,4 +163,44 @@ test.describe('ConTalk audit verification', () => {
     await forgotBtn.click();
     await expect(page.getByText(/Password reset isn't available yet/i)).toBeVisible();
   });
+
+  test('8. Action-triggered Safety Gate allows free reading and gates writes; Red/Blue pill voting switches cleanly', async ({ page }) => {
+    // Visit home WITHOUT bypassing the safety gate — should NOT block initial browsing
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /Safety & Verification Gate/i })).toHaveCount(0);
+
+    // Visit /rooms WITHOUT bypassing — rooms load freely, and sending a message triggers the Safety Gate
+    await page.goto('/rooms');
+    await expect(page.getByRole('button', { name: /#general\s+General Lobby/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Safety & Verification Gate/i })).toHaveCount(0);
+
+    const chatInput = page.locator('textarea').first();
+    await expect(chatInput).toBeVisible();
+    await chatInput.fill('Testing action-triggered safety gate');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Safety & Verification Gate/i })).toBeVisible();
+
+    // Closing the modal lets the visitor keep browsing freely
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('heading', { name: /Safety & Verification Gate/i })).toHaveCount(0);
+
+    // Verify /api/ai/vote records a vote and switching red -> blue does not double-count
+    await page.request.post('/api/session', { data: { name: 'VoterTest' } });
+    const testMsgId = `test_pill_${Date.now()}`;
+    const redRes = await page.request.post('/api/ai/vote', {
+      data: { roomId: 'chatroom:room_red_pill_blue_pill', messageId: testMsgId, choice: 'red' },
+    });
+    expect(redRes.status()).toBe(200);
+    const redData = await redRes.json();
+    expect(redData.votes).toEqual({ red: 1, blue: 0 });
+    expect(redData.myChoice).toBe('red');
+
+    const blueRes = await page.request.post('/api/ai/vote', {
+      data: { roomId: 'chatroom:room_red_pill_blue_pill', messageId: testMsgId, choice: 'blue' },
+    });
+    expect(blueRes.status()).toBe(200);
+    const blueData = await blueRes.json();
+    expect(blueData.votes).toEqual({ red: 0, blue: 1 });
+    expect(blueData.myChoice).toBe('blue');
+  });
 });

@@ -4,43 +4,69 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import VerificationModal, { isSafetyVerified } from '@/components/VerificationModal';
 
-// Pages that should remain directly readable/usable without the entry gate overlay
-const EXEMPT_PATHS = ['/terms', '/guidelines', '/privacy', '/login', '/signup', '/admin'];
+let pendingActionCallback = null;
+
+/**
+ * Action-triggered Safety Gate:
+ * Lets visitors freely browse and read ConTalk, and only prompts the
+ * 18+ / Guidelines / reCAPTCHA modal when they attempt a write action
+ * (posting, replying, commenting, DMing, or chatting).
+ *
+ * Returns true if already verified (callback runs immediately),
+ * or false if the modal was opened (callback runs after verification).
+ */
+export function requireSafetyGate(onAllowed) {
+  if (typeof window === 'undefined') return false;
+  if (isSafetyVerified()) {
+    onAllowed?.();
+    return true;
+  }
+  pendingActionCallback = typeof onAllowed === 'function' ? onAllowed : null;
+  window.dispatchEvent(new CustomEvent('contalk_require_safety_gate'));
+  return false;
+}
 
 export default function GlobalSafetyGate() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const isExempt = EXEMPT_PATHS.some(
-    (p) => pathname === p || pathname?.startsWith(`${p}/`)
-  );
-
   useEffect(() => {
-    if (isExempt) {
-      setOpen(false);
-      return;
-    }
-
-    const sync = () => {
-      setOpen(!isSafetyVerified());
+    const handleRequire = () => {
+      if (isSafetyVerified()) {
+        const cb = pendingActionCallback;
+        pendingActionCallback = null;
+        cb?.();
+        return;
+      }
+      setOpen(true);
     };
-    sync();
 
-    window.addEventListener('auth_change', sync);
-    window.addEventListener('storage', sync);
+    window.addEventListener('contalk_require_safety_gate', handleRequire);
     return () => {
-      window.removeEventListener('auth_change', sync);
-      window.removeEventListener('storage', sync);
+      window.removeEventListener('contalk_require_safety_gate', handleRequire);
     };
-  }, [isExempt, pathname]);
+  }, []);
 
-  if (!open || isExempt) return null;
+  // Close pending modal if the user navigates away
+  useEffect(() => {
+    setOpen(false);
+    pendingActionCallback = null;
+  }, [pathname]);
+
+  if (!open) return null;
 
   return (
     <VerificationModal
       isOpen={open}
+      onClose={() => {
+        setOpen(false);
+        pendingActionCallback = null;
+      }}
       onComplete={() => {
         setOpen(false);
+        const cb = pendingActionCallback;
+        pendingActionCallback = null;
+        cb?.();
       }}
     />
   );

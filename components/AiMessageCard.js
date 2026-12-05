@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Sparkles, BookOpen, Film, Tv, Send, MessageCircle, ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Sparkles, BookOpen, Film, Tv, Send, MessageCircle, ChevronRight, BarChart3 } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 
 export function parseAiMessage(content) {
@@ -78,6 +78,10 @@ function TelegramDiscussBar({ threadCount = 0, threadAvatars = [], onOpenDiscuss
 
 export default function AiMessageCard({
   parsed,
+  messageId = null,
+  roomId = null,
+  pillVotes = null,
+  onVoted = null,
   onShareChoice,
   threadCount = 0,
   threadAvatars = [],
@@ -86,6 +90,34 @@ export default function AiMessageCard({
 }) {
   const [selectedPill, setSelectedPill] = useState(null); // null | 'red' | 'blue'
   const [sharedChoice, setSharedChoice] = useState(false);
+  const [optimisticVotes, setOptimisticVotes] = useState(null);
+
+  useEffect(() => {
+    setOptimisticVotes(null);
+    setSharedChoice(false);
+    if (!messageId || typeof window === 'undefined') {
+      setSelectedPill(null);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`ct_pill_choice_${messageId}`);
+      setSelectedPill(saved === 'red' || saved === 'blue' ? saved : null);
+    } catch {
+      setSelectedPill(null);
+    }
+  }, [messageId]);
+
+  useEffect(() => {
+    if (!messageId || typeof window === 'undefined') return;
+    const onChoiceChanged = (e) => {
+      if (e.detail?.messageId === messageId) {
+        setSelectedPill(e.detail.choice);
+        setSharedChoice(false);
+      }
+    };
+    window.addEventListener('ct_pill_choice_changed', onChoiceChanged);
+    return () => window.removeEventListener('ct_pill_choice_changed', onChoiceChanged);
+  }, [messageId]);
 
   if (!parsed) return null;
 
@@ -151,11 +183,74 @@ export default function AiMessageCard({
     const activeChoice = selectedPill === 'red' ? redPill : selectedPill === 'blue' ? bluePill : null;
     const isAnime = String(category || '').toLowerCase().includes('anime');
 
+    const baseRed = Number(pillVotes?.red) || 0;
+    const baseBlue = Number(pillVotes?.blue) || 0;
+    const displayVotes = optimisticVotes || { red: baseRed, blue: baseBlue };
+    const redCount = Number(displayVotes.red) || 0;
+    const blueCount = Number(displayVotes.blue) || 0;
+    const totalVotes = redCount + blueCount;
+    const redPct = totalVotes > 0 ? Math.round((redCount / totalVotes) * 100) : 50;
+    const bluePct = totalVotes > 0 ? 100 - redPct : 50;
+
+    const handlePickPill = async (choice) => {
+      const prevChoice = selectedPill;
+      setSelectedPill(choice);
+      setSharedChoice(false);
+
+      if (messageId && typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(`ct_pill_choice_${messageId}`, choice);
+          window.dispatchEvent(
+            new CustomEvent('ct_pill_choice_changed', { detail: { messageId, choice } })
+          );
+        } catch {}
+      }
+
+      if (prevChoice === choice) return;
+
+      // Optimistic live vote update
+      let nextRed = Number(displayVotes.red) || 0;
+      let nextBlue = Number(displayVotes.blue) || 0;
+      if (prevChoice === 'red') nextRed = Math.max(0, nextRed - 1);
+      if (prevChoice === 'blue') nextBlue = Math.max(0, nextBlue - 1);
+      if (choice === 'red') nextRed += 1;
+      if (choice === 'blue') nextBlue += 1;
+      const optimistic = { red: nextRed, blue: nextBlue };
+      if (messageId && onVoted) {
+        onVoted(messageId, optimistic);
+      } else {
+        setOptimisticVotes(optimistic);
+      }
+
+      if (!roomId || !messageId) return;
+
+      try {
+        const res = await fetch('/api/ai/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ roomId, messageId, choice }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.votes) {
+            if (onVoted) {
+              setOptimisticVotes(null);
+              onVoted(messageId, data.votes);
+            } else {
+              setOptimisticVotes(data.votes);
+            }
+          }
+        }
+      } catch {}
+    };
+
     const handleShare = () => {
       if (!selectedPill || !activeChoice || !onShareChoice || sharedChoice) return;
       const pillEmoji = selectedPill === 'red' ? '🔴 Red Pill' : '🔵 Blue Pill';
-      onShareChoice(`I chose the ${pillEmoji} on "${title}": ${activeChoice.label}`);
-      setSharedChoice(true);
+      const result = onShareChoice(`I chose the ${pillEmoji} on "${title}": ${activeChoice.label}`);
+      if (result !== false) {
+        setSharedChoice(true);
+      }
     };
 
     return (
@@ -200,10 +295,7 @@ export default function AiMessageCard({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
-            onClick={() => {
-              setSelectedPill('red');
-              setSharedChoice(false);
-            }}
+            onClick={() => handlePickPill('red')}
             className="text-left p-3 rounded-xl border transition-all"
             style={{
               background:
@@ -213,11 +305,18 @@ export default function AiMessageCard({
               borderColor: selectedPill === 'red' ? '#EF4444' : 'rgba(239, 68, 68, 0.35)',
             }}
           >
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-3 h-3 rounded-full bg-red-500 shadow-sm shadow-red-500/60 flex-shrink-0" />
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-400">
-                Red Pill
-              </span>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-red-500 shadow-sm shadow-red-500/60 flex-shrink-0" />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-400">
+                  Red Pill
+                </span>
+              </div>
+              {selectedPill === 'red' && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-300">
+                  Your pick
+                </span>
+              )}
             </div>
             <p className="text-xs sm:text-[13px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
               {redPill?.label}
@@ -226,10 +325,7 @@ export default function AiMessageCard({
 
           <button
             type="button"
-            onClick={() => {
-              setSelectedPill('blue');
-              setSharedChoice(false);
-            }}
+            onClick={() => handlePickPill('blue')}
             className="text-left p-3 rounded-xl border transition-all"
             style={{
               background:
@@ -239,17 +335,64 @@ export default function AiMessageCard({
               borderColor: selectedPill === 'blue' ? '#3B82F6' : 'rgba(59, 130, 246, 0.35)',
             }}
           >
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-3 h-3 rounded-full bg-blue-500 shadow-sm shadow-blue-500/60 flex-shrink-0" />
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-400">
-                Blue Pill
-              </span>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-blue-500 shadow-sm shadow-blue-500/60 flex-shrink-0" />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-400">
+                  Blue Pill
+                </span>
+              </div>
+              {selectedPill === 'blue' && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300">
+                  Your pick
+                </span>
+              )}
             </div>
             <p className="text-xs sm:text-[13px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
               {bluePill?.label}
             </p>
           </button>
         </div>
+
+        {/* Live Community Split Poll Bar (revealed after picking a pill) */}
+        {selectedPill && totalVotes > 0 && (
+          <div
+            className="rounded-xl px-3.5 py-2.5 border space-y-2 animate-fadeIn"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+              <span className="text-red-400">🔴 {redPct}% Red Pill</span>
+              <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                {totalVotes} {totalVotes === 1 ? 'vote' : 'votes'}
+              </span>
+              <span className="text-blue-400">Blue Pill {bluePct}% 🔵</span>
+            </div>
+            <div
+              className="h-2.5 w-full rounded-full overflow-hidden flex"
+              style={{ background: 'var(--bg-elevated)' }}
+              role="img"
+              aria-label={`Community vote split: ${redPct}% Red Pill, ${bluePct}% Blue Pill from ${totalVotes} votes`}
+            >
+              <div
+                className="h-full transition-all duration-500"
+                style={{
+                  width: `${redPct}%`,
+                  background: 'linear-gradient(90deg, #EF4444, #DC2626)',
+                }}
+              />
+              <div
+                className="h-full transition-all duration-500"
+                style={{
+                  width: `${bluePct}%`,
+                  background: 'linear-gradient(90deg, #2563EB, #3B82F6)',
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Consequence Reveal */}
         {activeChoice ? (
@@ -269,14 +412,11 @@ export default function AiMessageCard({
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedPill(selectedPill === 'red' ? 'blue' : 'red');
-                  setSharedChoice(false);
-                }}
+                onClick={() => handlePickPill(selectedPill === 'red' ? 'blue' : 'red')}
                 className="text-[11px] underline"
                 style={{ color: 'var(--text-muted)' }}
               >
-                See {selectedPill === 'red' ? 'Blue' : 'Red'} Pill
+                Switch to {selectedPill === 'red' ? 'Blue' : 'Red'} Pill
               </button>
             </div>
             <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--text-primary)' }}>
@@ -301,9 +441,20 @@ export default function AiMessageCard({
             )}
           </div>
         ) : (
-          <p className="text-[11px] italic" style={{ color: 'var(--text-muted)' }}>
-            Tap Red Pill or Blue Pill above to reveal the possible consequences. {question}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] italic" style={{ color: 'var(--text-muted)' }}>
+              Tap Red Pill or Blue Pill above to reveal the consequences &amp; live vote split. {question}
+            </p>
+            {totalVotes > 0 && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+              >
+                <BarChart3 size={10} />
+                {totalVotes} {totalVotes === 1 ? 'vote' : 'votes'} cast
+              </span>
+            )}
+          </div>
         )}
 
         {!inDiscussion && (

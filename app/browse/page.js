@@ -6,6 +6,7 @@ import ChatBox from '@/components/ChatBox';
 import UserList from '@/components/UserList';
 import UserAvatar from '@/components/UserAvatar';
 import ReportModal from '@/components/ReportModal';
+import { requireSafetyGate } from '@/components/GlobalSafetyGate';
 import { useNotifications } from '@/components/NotificationProvider';
 import { getIdentity, getDmRoomId } from '@/lib/identity';
 import { MessageSquare, Flag, Ban, AlertCircle } from 'lucide-react';
@@ -142,7 +143,7 @@ export default function BrowsePage() {
     }
   }, [onlineDirectory, myId, handleChatWith]);
 
-  const handleSend = async (content) => {
+  const executeSend = async (content) => {
     if (!activeUser) return;
     const identity = getIdentity();
     const roomId = getDmRoomId(identity.id, activeUser.id);
@@ -190,6 +191,11 @@ export default function BrowsePage() {
     } catch (err) {
       console.error('Failed to send DM:', err);
     }
+  };
+
+  const handleSend = (content) => {
+    if (!activeUser) return;
+    requireSafetyGate(() => executeSend(content));
   };
 
   const handleTyping = (isTyping) => {

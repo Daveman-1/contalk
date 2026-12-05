@@ -9,6 +9,7 @@ import {
   getOnlineState,
   findUserByUsername,
   getRoomThreadMeta,
+  getRoomPillVoteMeta,
   getAiChannelByRoomId,
 } from '@/lib/db';
 import {
@@ -56,17 +57,23 @@ export async function GET(request) {
     }
 
     const isChatroom = String(roomId).startsWith('chatroom:');
-    const [rawMessages, typingUsers, threadMeta] = await Promise.all([
+    const [rawMessages, typingUsers, threadMeta, pillMeta] = await Promise.all([
       getMessagesByRoom(roomId, 150),
       getTypingUsers(roomId, session.active.id),
       isChatroom ? getRoomThreadMeta(roomId) : Promise.resolve({}),
+      isChatroom ? getRoomPillVoteMeta(roomId) : Promise.resolve({}),
     ]);
     const messages = isChatroom
       ? rawMessages.map((m) => {
           const meta = threadMeta[m.id];
-          return meta
-            ? { ...m, threadCount: meta.count || 0, threadAvatars: meta.recentAvatars || [] }
-            : m;
+          const votes = pillMeta[m.id];
+          return {
+            ...m,
+            ...(meta
+              ? { threadCount: meta.count || 0, threadAvatars: meta.recentAvatars || [] }
+              : {}),
+            ...(votes ? { pillVotes: votes } : {}),
+          };
         })
       : rawMessages;
     return NextResponse.json({ messages, typingUsers }, { headers: NO_STORE });

@@ -12,6 +12,7 @@ import AvatarPickerModal from '@/components/AvatarPickerModal';
 import { useNotifications } from '@/components/NotificationProvider';
 import { SunIcon, MoonIcon } from '@/components/ThemeIcon';
 import { useTheme } from '@/components/ThemeProvider';
+import { requireSafetyGate } from '@/components/GlobalSafetyGate';
 import { getIdentity } from '@/lib/identity';
 import { Home, Rss, MessageSquare, Hash, Shuffle, Plus, ShieldCheck, Lock } from 'lucide-react';
 
@@ -48,11 +49,7 @@ export default function HomePage() {
       ? { id: anonFallback.id || identity.id, name: anonFallback.name || 'Anon', avatar: identity.avatar, isAnon: true }
       : identity;
 
-  const handlePublishPost = async (e) => {
-    e?.preventDefault();
-    const trimmed = postText.trim();
-    if (!trimmed || submitting) return;
-
+  const executePublishPost = async (trimmed) => {
     setSubmitting(true);
     setStatusBanner('');
 
@@ -84,6 +81,13 @@ export default function HomePage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePublishPost = (e) => {
+    e?.preventDefault();
+    const trimmed = postText.trim();
+    if (!trimmed || submitting) return;
+    requireSafetyGate(() => executePublishPost(trimmed));
   };
 
   const handleLogout = () => {
